@@ -94,7 +94,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
                                   // 4" V2_2, which builds the 2.0 features (NANOVNA_V2/Makefile DT_FEATURES)
 #endif
 #define DT_FV2_VERSION "V0.17"    // the NanoVNA-F V2 port's own version (the same number is in NANOVNA_F_V2/Makefile)
-#define DT_LITEVNA_VERSION "V2.1-test4"  // the LiteVNA 64 port's own version (the same number is in LITEVNA64/compile.sh)
+#define DT_LITEVNA_VERSION "V2.1-test4-sd1"  // the LiteVNA 64 port's own version (the same number is in LITEVNA64/compile.sh)
 #if defined(DT_FV2)
 #if defined(DT_DEEPVNA)           // DeepVNA 101: its own version number (the same number is in NANOVNA_F_V2/Makefile)
 #undef DT_FV2_VERSION
@@ -2843,6 +2843,12 @@ static void dt_sd_name(char *n, int id) { strcpy(n, "DIPSTICK/SLOT0.CAL"); n[13]
 // Returns the number of slots written, or -1 with no card
 static int dt_sd_backup(void) {
   char name[20];
+#ifdef DT_LITEVNA
+  // Nothing calibrated on the unit (just after a firmware change, say): leave an earlier backup on the card alone
+  int have = 0;
+  for (int id = 0; id < SAVEAREA_MAX; id++) have += get_properties(id) != NULL;
+  if (!have) return 0;
+#endif
   if (f_mount(fs_volume, "", 1) != FR_OK) return -1;
   f_mkdir("DIPSTICK");                             // fine if it is already there
   int n = 0;
@@ -2878,8 +2884,7 @@ static int dt_sd_restore(uint8_t mark) {
     DT_LOG("sd restore %d: %s", id, ok ? "ok" : "skip");
     if (!ok) continue;
     if (mark) current_props._reserved = mark;
-    caldata_save(id);
-    n++;
+    if (caldata_save(id) == 0) n++;
   }
   // Back to a calibration that matches what is on screen
   if (dt_band >= 0) dt_select_band(dt_band);
