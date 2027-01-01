@@ -204,6 +204,13 @@ file (`bmp.c`, `shot.c`). The console command `shot` does the same.
 On Antenna Check and the charts a whole new sweep is taken first, and saved under the same number as
 SHOT0001.S1P (Touchstone, for NanoVNA-Saver and the like) and SHOT0001.CSV (`export.c`).
 
+## Web app (in Dutch)
+
+`webapp/` is a small page that shows the SWR live over USB, saves it as S1P or CSV and sets the unit's
+clock. It needs Chrome or Edge on a computer and the V2 protocol in this build. Serve the folder and open it:
+`python3 -m http.server 8064 --bind 127.0.0.1 --directory webapp`, then `http://localhost:8064/`
+(`?demo` shows made-up values without a unit). It uses the calibration that is in the unit and sends nothing anywhere.
+
 ## USB console
 
 A serial port (it reports itself as AetherVNA's, since that code is unchanged).

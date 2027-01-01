@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:">
+<link rel="icon" href="data:,">
+<title>LiteVNA meten</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <h1>LiteVNA meten</h1>
+  <p id="status" role="status">Niet verbonden</p>
+  <button id="connect" class="main">Verbinden</button>
+</header>
+<p id="demo" class="note" hidden>Demo: dit zijn verzonnen waarden, geen echte meting.</p>
+<p id="error" class="note bad" role="alert" hidden></p>
+<main>
+  <form id="range">
+    <label>Band <select id="band"></select></label>
+    <label>Van (MHz) <input id="from" inputmode="decimal" autocomplete="off" size="9"></label>
+    <label>Tot (MHz) <input id="to" inputmode="decimal" autocomplete="off" size="9"></label>
+    <label>Punten <select id="points"><option>51</option><option selected>101</option><option>201</option><option>401</option></select></label>
+    <label>SWR tot <select id="scale"><option>2</option><option>3</option><option selected>5</option><option>10</option></select></label>
+    <button id="go" class="main" disabled>Start meten</button>
+  </form>
+  <dl id="figures">
+    <div><dt>Laagste SWR</dt><dd id="f-swr">–</dd></div>
+    <div><dt>Bij frequentie</dt><dd id="f-hz">–</dd></div>
+    <div><dt>Weerstand R</dt><dd id="f-r">–</dd></div>
+    <div><dt>Reactantie X</dt><dd id="f-x">–</dd></div>
+    <div><dt>SWR 2 of lager</dt><dd id="f-bw">–</dd></div>
+  </dl>
+  <figure>
+    <figcaption>SWR per frequentie in MHz, 50 Ω <span id="progress"></span></figcaption>
+    <div id="plot"><svg id="chart" role="img" aria-label="SWR per frequentie" tabindex="0"></svg><div id="tip" hidden></div></div>
+  </figure>
+  <form id="save">
+    <label>Naam <input id="name" maxlength="40" placeholder="Bijvoorbeeld dipool 20 m" autocomplete="off"></label>
+    <button id="save-s1p" type="submit" disabled>Opslaan als S1P</button>
+    <button id="save-csv" type="button" disabled>Opslaan als CSV</button>
+    <span id="saved" role="status"></span>
+  </form>
+  <details><summary>Meetwaarden als tabel</summary><div class="scroll"><table><thead><tr><th>MHz</th><th>SWR</th><th>R (Ω)</th><th>X (Ω)</th><th>Return loss (dB)</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+  <p class="hint">De app gebruikt de kalibratie die nu in de LiteVNA staat. Kies dus eerst op het toestel de set die bij je kabel hoort. Buiten het gekalibreerde bereik zijn de waarden niet gekalibreerd; de app kan dat niet zien.</p>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
