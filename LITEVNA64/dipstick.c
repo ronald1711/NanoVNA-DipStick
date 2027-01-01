@@ -912,10 +912,11 @@ static void shot_due(void) {
     dt_ui_draw(REDRAW_PLOT);
   }
   shot_note("Saving...");
+  const char *set = data && dt_cal_state() == 1 ? dt_sets_current() : NULL;   // reads the card: nothing is drawn during it
   int r = dipstick_screenshot_sd(name);
   if (r == 1 && data) {
     exp_sweep_t s = {.n = sweep_points, .freq = shot_freq, .s11 = measured[0], .z0 = dt_port_z(),
-                     .cal = dt_cal_state() == 1, .unread = sweep_unread, .version = DT_BUILD};
+                     .cal = dt_cal_state() == 1, .unread = sweep_unread, .version = DT_BUILD, .set = set};
 #ifdef DT_S21
     if (sweep_wants_s21()) { s.s21 = measured[1]; s.thru = (cal_status & CALSTAT_APPLY) && (cal_status & CALSTAT_ET); }
 #endif

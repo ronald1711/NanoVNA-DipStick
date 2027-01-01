@@ -19,6 +19,7 @@ typedef struct {
     uint8_t thru;                     /* S21 is calibrated (the THRU step) */
     uint16_t unread;                  /* points that could not be read and hold the point before them */
     const char *version;
+    const char *set;                  /* the name of the calibration set in use (Settings > Cal sets), or 0: not known */
 } exp_sweep_t;
 
 int exp_s1p(exp_write_fn w, void *ctx, const exp_sweep_t *s);   /* 1 = every write worked */

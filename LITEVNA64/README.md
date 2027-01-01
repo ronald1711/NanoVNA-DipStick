@@ -83,8 +83,12 @@ This port drives exactly the same pins, so the same limit applies.
   (an estimate, not yet timed on a unit), so a 201-point
   sweep takes 4 to 5 seconds. Tune Mode (one frequency) updates many times a
   second.
-- **SD card backup:** Settings > Back up to SD / Restore from SD, as on the other DipStick units: the five
-  calibration slots go to `DIPSTICK/SLOTn.CAL` on a FAT32 or exFAT card. Put the card in before switching on, or
+- **Calibration sets on the SD card:** Settings > Cal sets on SD keeps up to eight sets, for example one for the
+  port itself and one for each cable. SAVE puts all calibrations of the unit in the picked set, LOAD replaces all
+  calibrations of the unit with it, so two sets never mix. The set the unit has now reads "in use". The sets are
+  `DIPSTICK/SET1/SLOTn.CAL` to `SET8`; their names are in `DIPSTICK/SETS.TXT` (`1=My cable`, at most 16 plain
+  characters), made by the first SAVE. An earlier backup (`DIPSTICK/SLOTn.CAL`) is listed as Old backup: it can be
+  loaded and is never written. The card is FAT32 or exFAT. Put the card in before switching on, or
   wait a moment after pushing it in. One card tried here (a Lexar microSDHC E-Series 32 GB) held the touch controller's data line high once it was
   started, so every tap read as the corner: the result line then says "card blocks touch"; use the jog, or take
   the card out. A Philips 32 GB V30 A2 did not do that.
