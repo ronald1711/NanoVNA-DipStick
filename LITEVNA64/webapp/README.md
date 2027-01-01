@@ -113,7 +113,9 @@ Goed kies je zelf; ze zeggen niets over wettelijke eisen.
 en ververst sneller. Nul zetten doe je één keer voor beide bereiken. Kies daarna weer *Alles* voor het oordeel.
 
 - Bij diepe demping meet je op een gegeven moment de ruis van de LiteVNA zelf. De echte demping kan dan hoger zijn.
-  Kies 4× of 10× gemiddeld voor een rustiger lijn.
+  Kies 4× of 10× gemiddeld voor een rustiger lijn. Op één toestel (64-0.3.1), met een LOAD op poort 1
+  en zonder nulmeting, lag die ruis op HF rond −83 dB, en met 4× gemiddeld rond −89 dB.
+- Een meting van 201 punten duurde daar 4 seconden, met 4× gemiddeld 15 seconden. Afregelen ververst elke seconde.
 - Zet opnieuw nul als je andere kabels, een andere kalibratieset, een ander bereik of een ander aantal punten kiest.
 - Een S2P-bestand bevat S11 en S21. S12 en S22 zijn niet gemeten en staan er als 0 in.
 
