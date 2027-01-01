@@ -27,6 +27,8 @@
 #include "dt_gfx.h"
 #define __USE_SD_CARD__                     // Settings > Back up to SD / Restore from SD (dt_ui.c); the card is sd.c
 #include "FatFs/ff.h"
+#include "export.h"
+int shot_data(const char *name, const exp_sweep_t *s);   // shot.c
 
 //------------------------------------------------------------------------------
 // The NanoVNA-D names DipStick is written against
@@ -361,6 +363,7 @@ static bool sweep_wants_s21(void);          // a PORT 2 screen is open (below, a
 static uint16_t thru_unread, thru_warned;
 #endif
 
+static uint16_t sweep_unread;               // points of the last sweep that could not be read
 // One sweep into measured[0]. Returns false if the jog or a touch cut it short.
 static bool sweep(bool break_on_operation) {
   int n = sweep_points;
@@ -373,6 +376,7 @@ static bool sweep(bool break_on_operation) {
   float last21[2] = {0, 0};
 #endif
   lv_sweep_begin();
+  sweep_unread = 0;
   for (int i = 0; i < n; i++) {
     // A computer setting up the USB link must be answered within milliseconds, and a reading
     // takes longer than that: let it finish first (it gives up by itself after 1.5 s)
@@ -406,7 +410,7 @@ static bool sweep(bool break_on_operation) {
       ok = lv_measure_s11(f, &d[0], &d[1]);
       for (int retry = 0; ok < 0 && retry < 2; retry++) ok = lv_measure_s11(f, &d[0], &d[1]);
     }
-    if (ok < 0) { d[0] = last[0]; d[1] = last[1]; }    // no reading: the point before it, never a made-up perfect match
+    if (ok < 0) { d[0] = last[0]; d[1] = last[1]; sweep_unread++; }   // no reading: the point before it, never a made-up perfect match
     else { last[0] = d[0]; last[1] = d[1]; }
     if (apply) {
       float c[3][2];
@@ -887,16 +891,39 @@ int dipstick_screenshot_sd(char *name) {
 }
 
 // Push and turn the jog, on any screen: the screen goes to the card, then a message over the picture
+static void shot_note(const char *w) {                         // at once, so the wait is not silent; the file is drawn from scratch, so this is not in it
+  int ww = lv_text_width(w, 2) + 16;
+  lv_fill(0, 8, LV_W, 28, C_BG);
+  lv_text((LV_W - ww) / 2 + 8, 14, w, C_TEXT, C_BG, 2);
+}
+static uint64_t shot_freq(int i) { return getFrequency(i); }
+
+// On Antenna Check and the charts the sweep is saved too (.S1P and .CSV). The push cut the running sweep short,
+// so a whole new one is taken first and drawn: the picture and the numbers are then the same sweep.
 static void shot_due(void) {
-  char name[16], msg[24] = "Saved ";
-  {                                                            // at once, so the wait is not silent; the file is drawn from scratch, so this is not in it
-    const char *w = "Saving...";
-    int ww = lv_text_width(w, 2) + 16;
-    lv_fill((LV_W - ww) / 2, 8, ww, 28, C_BG);
-    lv_text((LV_W - ww) / 2 + 8, 14, w, C_TEXT, C_BG, 2);
+  char name[16], msg[28] = "Saved ";
+  bool data = (U.view == V_CHECK || U.view == V_CHART) && dt_band >= 0 && frequency1 > frequency0;
+  if (data) {
+    shot_note("Measuring...");
+    operation_requested = OP_NONE;
+    dt_sweep_fresh = sweep(false);
+    data = dt_sweep_fresh;
+    dt_ui_draw(REDRAW_PLOT);
   }
+  shot_note("Saving...");
   int r = dipstick_screenshot_sd(name);
-  if (r == 1) strcat(msg, name); else strcpy(msg, r == -1 ? "No card" : "Screenshot failed");
+  if (r == 1 && data) {
+    exp_sweep_t s = {.n = sweep_points, .freq = shot_freq, .s11 = measured[0], .z0 = dt_port_z(),
+                     .cal = dt_cal_state() == 1, .unread = sweep_unread, .version = DT_BUILD};
+#ifdef DT_S21
+    if (sweep_wants_s21()) { s.s21 = measured[1]; s.thru = (cal_status & CALSTAT_APPLY) && (cal_status & CALSTAT_ET); }
+#endif
+    bool ok = shot_data(name, &s);
+    name[8] = 0;                                               // SHOT0007, for all three
+    strcat(msg, name); strcat(msg, ok ? " + data" : ", no data");
+    if (!ok) r = 0;
+  } else if (r == 1) strcat(msg, name);
+  else strcpy(msg, r == -1 ? "No card" : "Screenshot failed");
   int w = lv_text_width(msg, 2) + 16, x = (LV_W - w) / 2;      // the message is not in the file: it comes after
   lv_fill(0, 8, LV_W, 28, C_BG);                               // wide enough to cover "Saving..."
   lv_text(x + 8, 14, msg, r == 1 ? C_GOOD : C_BAD, C_BG, 2);

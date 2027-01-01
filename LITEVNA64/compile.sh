@@ -6,7 +6,7 @@
 # Works in any POSIX shell, Git Bash on Windows included; `make` runs the same script.
 set -e
 cd "$(dirname "$0")"
-VERSION=V2.1-test4-sd2
+VERSION=V2.1-test4-sd3
 CROSS=${CROSS:-arm-none-eabi-}
 OUT=build/LiteVNA64_DipStick-$VERSION
 CPU="-mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard"
@@ -28,7 +28,7 @@ OBJS=
 for f in main gpio usb vna lcd font5x7; do
   ${CROSS}gcc $AETHER -c aether/$f.c -o build/$f.o; OBJS="$OBJS build/$f.o"
 done
-for f in board console dipstick sd bmp shot; do
+for f in board console dipstick sd bmp export shot; do
   ${CROSS}gcc $DT -c $f.c -o build/$f.o; OBJS="$OBJS build/$f.o"
 done
 for f in ff ffunicode; do                 # FatFs, for the microSD slot (sd.c)

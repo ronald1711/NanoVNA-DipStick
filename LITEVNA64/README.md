@@ -189,6 +189,8 @@ and a short message says so. (A push held 0.6 to 2 seconds is "back", acted on w
 you let go.) The picture is not read back from the panel, which cannot be done: the
 screen is drawn again with the panel left alone, and what is drawn goes into the
 file (`bmp.c`, `shot.c`). The console command `shot` does the same.
+On Antenna Check and the charts a whole new sweep is taken first, and saved under the same number as
+SHOT0001.S1P (Touchstone, for NanoVNA-Saver and the like) and SHOT0001.CSV (`export.c`).
 
 ## USB console
 
