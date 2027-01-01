@@ -19,6 +19,7 @@ typedef struct {
     uint8_t thru;                     /* S21 is calibrated (the THRU step) */
     uint16_t unread;                  /* points that could not be read and hold the point before them */
     const char *version;
+    const char *when;                 /* "2027-01-01 18:14:05", or 0: the clock is not set */
     const char *set;                  /* the name of the calibration set in use (Settings > Cal sets), or 0: not known */
 } exp_sweep_t;
 

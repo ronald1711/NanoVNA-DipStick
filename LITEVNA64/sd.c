@@ -17,6 +17,7 @@
 #include "aether/hw.h"
 #include "aether/lcd.h"
 #include "board.h"
+#include "datetime.h"
 #include "FatFs/ff.h"
 #include "FatFs/diskio.h"
 
@@ -198,8 +199,14 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff)
     }
 }
 
-/* The unit has no clock: files carry a fixed stamp, 2026-01-01 00:00. */
-DWORD get_fattime(void) { return ((DWORD)(2026 - 1980) << 25) | (1u << 21) | (1u << 16); }
+/* What a file is stamped with. A clock that was never set: always 2026-01-01 00:00. */
+DWORD get_fattime(void)
+{
+    uint32_t t = rtc_now();
+    if (!t) return ((DWORD)(2026 - 1980) << 25) | (1u << 21) | (1u << 16);
+    lv_date_t v = lv_date(t);
+    return (DWORD)(v.y - 1980) << 25 | (DWORD)v.mo << 21 | (DWORD)v.d << 16 | (DWORD)v.h << 11 | (DWORD)v.mi << 5 | (DWORD)v.s / 2;
+}
 
 /* The slot's card switch, and whether the card has been started (put in SPI mode) since it was pushed in. */
 void sd_watch(void)

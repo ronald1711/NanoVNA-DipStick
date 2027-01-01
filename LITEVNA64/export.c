@@ -42,6 +42,10 @@ int exp_s1p(exp_write_fn w, void *ctx, const exp_sweep_t *s)
     if (!out(w, ctx, &l)) return 0;
     str(&l, s->cal ? "! S11, calibrated at PORT 1" : "! S11, NOT CALIBRATED");
     if (!out(w, ctx, &l)) return 0;
+    if (s->when) {
+        str(&l, "! Measured "); str(&l, s->when);
+        if (!out(w, ctx, &l)) return 0;
+    }
     if (s->cal && s->set) {
         str(&l, "! Calibration set: "); str(&l, s->set);
         if (!out(w, ctx, &l)) return 0;

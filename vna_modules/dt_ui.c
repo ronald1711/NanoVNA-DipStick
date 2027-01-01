@@ -49,9 +49,12 @@ void lcd_set_flip(bool flip);
 
 #if defined(DT_LITEVNA) && defined(__USE_SD_CARD__)
 #define DT_CAL_SETS            // LiteVNA 64: Settings > Cal sets (several calibration sets on the SD card)
+#include "datetime.h"
+#define DT_CLOCK               // ... and Settings > Date & time
 #define DT_SETS      8         // DIPSTICK/SET1 ... SET8
 #define DT_SET_OLD   DT_SETS   // the row after them: the earlier backup, DIPSTICK/SLOTn.CAL (loaded, never written)
 #define DT_SET_ROWS  (DT_SETS + 1)
+enum { CK_SET = 5, CK_ROWS };      // Date & time: year, month, day, hour, minute, and the row that sets them
 enum { DT_SET_EMPTY, DT_SET_SAVED, DT_SET_IN_USE, DT_SET_BAD };
 #endif
 enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_CAL_DONE, V_SETTINGS, V_ABOUT, V_SAVED, V_TUNE, V_KEYPAD, V_CHART, V_CABLE, V_HELP, V_CABLE_TBL, V_COAXT, V_ADV,
@@ -59,6 +62,7 @@ enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_C
        V_FILTER, V_CHOKE      // Filter Check and Choke Check on PORT 2 (only with DT_S21)
 #ifdef DT_CAL_SETS
        , V_SETS               // Settings > Cal sets: calibration sets on the SD card (LiteVNA 64)
+       , V_CLOCK              // Settings > Date & time
        , V_SETNAME            // ... > RENAME: type the picked set's name
 #endif
 };
@@ -106,7 +110,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
                                   // 4" V2_2, which builds the 2.0 features (NANOVNA_V2/Makefile DT_FEATURES)
 #endif
 #define DT_FV2_VERSION "V0.17"    // the NanoVNA-F V2 port's own version (the same number is in NANOVNA_F_V2/Makefile)
-#define DT_LITEVNA_VERSION "V2.1-test4-sd5"  // the LiteVNA 64 port's own version (the same number is in LITEVNA64/compile.sh)
+#define DT_LITEVNA_VERSION "V2.1-test4-sd6"  // the LiteVNA 64 port's own version (the same number is in LITEVNA64/compile.sh)
 #if defined(DT_FV2)
 #if defined(DT_DEEPVNA)           // DeepVNA 101: its own version number (the same number is in NANOVNA_F_V2/Makefile)
 #undef DT_FV2_VERSION
@@ -158,7 +162,7 @@ enum { S_THEME, S_JOG, S_TOUCH, S_REF, S_ITU, S_ABOUT, S_COUNT, S_BRIGHT = S_COU
 // for the SD card's calibration sets and the old backup takes the place of the two rows
 // Back up to SD / Restore from SD.
 #ifdef DT_CAL_SETS
-enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_SETS, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT };
+enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_CLOCK, S_SETS, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT };
 #else
 enum { S_THEME, S_BRIGHT, S_SCREEN, S_JOG, S_TOUCH, S_REF, S_ITU, S_BACKUP, S_RESTORE, S_DFU, S_ABOUT, S_COUNT, S_GEN = S_COUNT };
 #endif
@@ -278,6 +282,9 @@ static struct {
   uint8_t set_have[DT_SET_ROWS];       // the ranges in it, one bit per slot
   uint8_t set_thru[DT_SET_ROWS];       // ... and those with the THRU step
   uint16_t set_no[DT_SETS];            // the SAVE that made it: a higher number is a later one; 0 not known
+  uint32_t set_when[DT_SETS];          // ... and when that was; 0 not known
+  lv_date_t clk;                        // Date & time: what is being set
+  uint8_t clk_edit, clk_bad;             // ... the jog changes the picked row; the clock did not take it
   char nm[17];                         // RENAME: the name typed so far
   uint8_t nm_key, nm_shift;            // ... the jog's key, and shift
   uint8_t set_last;                    // the set saved or loaded last, plus 1: named first when two sets are the same
@@ -1138,6 +1145,10 @@ static void dt_build_model(void) {
     M.items[S_TOUCH].label = "Touch calibration";   M.items[S_TOUCH].value = "landscape";
 #endif
 #ifdef DT_CAL_SETS
+    { static char now[16];
+      uint32_t t = rtc_now();
+      if (t) lv_text_date(now, t, 1);
+      M.items[S_CLOCK].label = "Date & time";         M.items[S_CLOCK].value = t ? now : "not set"; }
     M.items[S_SETS].label = "Cal sets on SD";       M.items[S_SETS].value = "save, load";
 #else
     M.items[S_BACKUP].label = "Back up to SD";       M.items[S_BACKUP].value = U.sel == S_BACKUP && U.sd_msg ? U.sd_msg : "calibrations";
@@ -1182,7 +1193,7 @@ static void dt_build_model(void) {
 #ifdef DT_CAL_SETS
   case V_SETS: {
     static const char *const state[] = {"empty", "saved", "in use", "damaged"};
-    static char what[140], val[DT_SETS][16];
+    static char what[180], val[DT_SETS][16];
     M.screen = DT_SCR_LIST; M.title = "CAL SETS";
     if (U.set_arm_row != U.sel) { U.set_arm = 0; U.set_msg = NULL; }   // a tap on another row drops the question and the result
     for (int i = 0; i < DT_SET_ROWS; i++) {
@@ -1208,6 +1219,27 @@ static void dt_build_model(void) {
     else if (U.sel == DT_SET_OLD) M.note = "No earlier backup on this card.";
     else                     M.note = "SAVE keeps the unit's calibrations here. RENAME gives this place a name of your own.";
     dt_set_keys("BACK", "RENAME", U.set_arm == 1 ? "CONFIRM" : "SAVE", U.set_arm == 2 ? "CONFIRM" : "LOAD");
+    break;
+  }
+  case V_CLOCK: {
+    static const char *const label[CK_ROWS] = {"Year", "Month", "Day", "Hour", "Minute", "Set the clock"};
+    static char v[CK_ROWS][6];
+    const int *f = &U.clk.y;                        // y, mo, d, h, mi: the rows' order
+    M.screen = DT_SCR_LIST; M.title = "DATE & TIME";
+    for (int i = 0; i < CK_ROWS; i++) {
+      M.items[i].label = label[i];
+      if (i == CK_SET) { M.items[i].value = U.clk_bad ? "failed" : NULL; M.items[i].value_warn = U.clk_bad; continue; }
+      if (i == 1) strcpy(v[i], lv_month(f[i]));
+      else if (i >= 3) lv_2(v[i], f[i]);
+      else dt_fmt_uint(v[i], (uint32_t)f[i]);
+      M.items[i].value = v[i];
+      M.items[i].value_good = i == U.sel && U.clk_edit;
+    }
+    M.n_items = CK_ROWS;
+    M.note = U.clk_bad ? "The clock of this unit did not start. Files keep a fixed date."
+           : U.clk_edit ? "Turn the jog to change it, push when it is right."
+           : "The clock runs on while the unit is off. Press SET as the minute begins. Change the hour yourself for summer and winter time.";
+    dt_set_keys("BACK", "\x81", "+", "SET");
     break;
   }
   case V_SETNAME:
@@ -2685,6 +2717,7 @@ static int dt_list_len(void) {
     case V_CAL_SETUP: return dt_band >= 0 ? DT_CAL_PRESETS + 1 : DT_CAL_PRESETS;
     case V_SETTINGS:  return S_COUNT;
 #ifdef DT_CAL_SETS
+    case V_CLOCK:     return CK_ROWS;
     case V_SETS:      return DT_SET_ROWS;         // the sets and the old backup
 #endif
     case V_SAVED:     return dt_saved_count();
@@ -2790,6 +2823,7 @@ static void dt_back(void) {
     case V_SETTINGS:  dt_go(V_MENU, M_SETTINGS); break;
 #ifdef DT_CAL_SETS
     case V_SETS:      dt_go(V_SETTINGS, S_SETS); break;
+    case V_CLOCK:     dt_go(V_SETTINGS, S_CLOCK); break;
     case V_SETNAME:   dt_go(V_SETS, U.set_arm_row); break;
 #endif
     case V_ABOUT:     dt_go(V_SETTINGS, S_ABOUT); break;
@@ -3047,10 +3081,11 @@ static void dt_set_path(char *n, int set, int id, const char *ext) {   // DIPSTI
   strcpy(n + strlen(n) - 3, ext);
 }
 
-// "HF+THRU, VHF/UHF"
+// "Saved 1 Jan 2027, 18:14. HF+THRU, VHF/UHF", or with no date "Holds: HF+THRU, VHF/UHF"
 static void dt_set_contents(char *p, int s) {
   static const char *const name[SAVEAREA_MAX] = {"HF", "VHF/UHF", "LoRa/33cm", "1-3 GHz", "3-6.3 GHz", "one band"};
-  strcpy(p, "Holds: ");
+  if (s < DT_SETS && U.set_when[s]) { strcpy(p, "Saved "); strcpy(lv_text_date(p + 6, U.set_when[s], 0), ". "); }
+  else strcpy(p, "Holds: ");
   const char *sep = "";
   for (int id = 0; id < SAVEAREA_MAX; id++) {
     if (!(U.set_have[s] >> id & 1)) continue;
@@ -3165,25 +3200,30 @@ static bool dt_set_rename(int s, const char *name) {
   return f_unlink("DIPSTICK/SETS.TXT") == FR_OK && f_rename("DIPSTICK/SETS.NEW", "DIPSTICK/SETS.TXT") == FR_OK;
 }
 
-// DIPSTICK/SET1/NO.TXT: which SAVE made the set (1, 2, 3 ... over all sets of the card). There is no clock
+// DIPSTICK/SET1/NO.TXT: which SAVE made the set (1, 2, 3 ... over all sets of the card). With the clock set, the date and time too
 static void dt_set_no_path(char *n, int s) { strcpy(n, "DIPSTICK/SET1/NO.TXT"); n[12] = (char)('1' + s); }
-static uint16_t dt_set_no_read(int s) {
-  char n[24], b[8];
+static uint16_t dt_set_no_read(int s, uint32_t *when) {
+  char n[24], b[32];
+  UINT i = 0;
   UINT r = 0;
   uint32_t v = 0;
   dt_set_no_path(n, s);
   if (f_open(fs_file, n, FA_READ) != FR_OK) return 0;
   if (f_read(fs_file, b, sizeof b, &r) != FR_OK) r = 0;
   f_close(fs_file);
-  for (UINT i = 0; i < r && b[i] >= '0' && b[i] <= '9'; i++) v = v * 10 + (uint32_t)(b[i] - '0');
+  for (; i < r && i < 5 && b[i] >= '0' && b[i] <= '9'; i++) v = v * 10 + (uint32_t)(b[i] - '0');
+  if (when) *when = i && i < r && b[i] == ' ' ? lv_iso_read(b + i + 1, (int)(r - i - 1)) : 0;
   return v <= 9999 ? (uint16_t)v : 0;
 }
 static void dt_set_no_write(int s, uint32_t v) {
-  char n[24], b[12];
+  char n[24], b[40], *p;
+  uint32_t t = rtc_now();
   UINT w = 0;
   dt_set_no_path(n, s);
   if (v > 9999 || f_open(fs_file, n, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return;
-  strcpy(dt_fmt_uint(b, v), "\r\n");
+  p = dt_fmt_uint(b, v);
+  if (t) { *p++ = ' '; p = lv_iso(p, t); }          // "7 2027-01-01 18:14:05"
+  strcpy(p, "\r\n");
   bool ok = f_write(fs_file, b, strlen(b), &w) == FR_OK && w == strlen(b);
   ok = f_close(fs_file) == FR_OK && ok;
   if (!ok) f_unlink(n);                            // no number rather than a wrong one
@@ -3223,6 +3263,7 @@ static void dt_sets_scan(void) {
   memset(U.set_have, 0, sizeof U.set_have);
   memset(U.set_thru, 0, sizeof U.set_thru);
   memset(U.set_no, 0, sizeof U.set_no);
+  memset(U.set_when, 0, sizeof U.set_when);
   U.set_card = f_mount(fs_volume, "", 1) == FR_OK;
   if (!U.set_card) { for (int s = 0; s < DT_SETS; s++) if (!dt_set_names[s][0]) dt_set_default(dt_set_names[s], s); return; }
   dt_sets_names();
@@ -3242,7 +3283,7 @@ static void dt_sets_scan(void) {
       if ((f == DT_FILE_GOOD) != (p != NULL) || (p && sum != p->checksum)) same = false;
     }
     U.set_state[s] = bad ? DT_SET_BAD : !U.set_have[s] ? DT_SET_EMPTY : same ? DT_SET_IN_USE : DT_SET_SAVED;
-    if (s < DT_SETS && U.set_have[s]) U.set_no[s] = dt_set_no_read(s);
+    if (s < DT_SETS && U.set_have[s]) U.set_no[s] = dt_set_no_read(s, &U.set_when[s]);
   }
 }
 
@@ -3286,7 +3327,7 @@ static int dt_sets_save(int s) {
   for (int id = 0; id < SAVEAREA_MAX; id++) n += dt_set_unit(id) != NULL;
   if (!n) return 0;
   uint32_t no = 0;
-  for (int i = 0; i < DT_SETS; i++) { uint32_t v = dt_set_no_read(i); if (v > no) no = v; }
+  for (int i = 0; i < DT_SETS; i++) { uint32_t v = dt_set_no_read(i, NULL); if (v > no) no = v; }
   f_mkdir("DIPSTICK");                             // fine if they are already there
   strcpy(name, "DIPSTICK/SET1"); name[12] = (char)('1' + s);
   f_mkdir(name);
@@ -3443,6 +3484,38 @@ static void dt_name_move(int dir) {                // key by key, the space bar 
   U.dirty = true;
 }
 #endif // DT_CAL_SETS
+
+#ifdef DT_CLOCK
+//------------------------------------------------------------------------------
+// Settings > Date & time
+//------------------------------------------------------------------------------
+static void dt_clock_open(void) {
+  uint32_t t = rtc_now();
+  U.clk = t ? lv_date(t) : (lv_date_t){2027, 1, 1, 12, 0, 0};
+  U.clk_edit = U.clk_bad = 0;
+  dt_go(V_CLOCK, 0);
+}
+
+static void dt_clock_step(int dir) {               // the picked row one up or down; each goes round
+  static const int16_t lo[CK_SET] = {DT_YEAR_MIN, 1, 1, 0, 0}, hi[CK_SET] = {DT_YEAR_MAX, 12, 31, 23, 59};
+  if (U.sel >= CK_SET) return;
+  int *f = &U.clk.y + U.sel, top = U.sel == 2 ? lv_month_days(U.clk.y, U.clk.mo) : hi[U.sel];
+  *f += dir > 0 ? 1 : -1;
+  if (*f > top) *f = lo[U.sel];
+  if (*f < lo[U.sel]) *f = top;
+  if (U.clk.d > lv_month_days(U.clk.y, U.clk.mo)) U.clk.d = lv_month_days(U.clk.y, U.clk.mo);   // 31 Jan, then Feb: 28
+  U.clk_bad = 0;
+  U.dirty = true;
+}
+
+static void dt_clock_save(void) {
+  U.clk.s = 0;
+  U.clk_edit = 0;
+  U.dirty = true;
+  U.clk_bad = !rtc_set(lv_secs(&U.clk));
+  if (!U.clk_bad) dt_go(V_SETTINGS, S_CLOCK);       // the row there shows the time now
+}
+#endif
 
 //------------------------------------------------------------------------------
 // Tune mode
@@ -3753,6 +3826,7 @@ static void dt_select(void) {
 #endif
         return;
 #ifdef DT_CAL_SETS
+      case S_CLOCK:   dt_clock_open(); return;
       case S_SETS:    dt_sets_open(); return;
 #else
       case S_BACKUP:  U.sd_armed = 0; { int n = dt_sd_backup(); dt_sd_result(n, " saved"); } U.dirty = true; return;
@@ -3768,6 +3842,10 @@ static void dt_select(void) {
   case V_ABOUT: dt_back(); break;
   case V_SAVED: dt_saved_compare(U.sel); break;
 #ifdef DT_CAL_SETS
+  case V_CLOCK:                                    // a tap or the push on a row: the jog changes it, until the next push
+    U.dirty = true;
+    if (U.sel == CK_SET) dt_clock_save(); else U.clk_edit ^= 1;
+    break;
   case V_SETNAME: dt_name_press(U.nm_key); break;  // jog push: the marked key
   case V_SETS:  U.dirty = true; break;               // a tap or the jog picks the row; SAVE and LOAD act on it
 #endif
@@ -3802,6 +3880,9 @@ static void dt_select(void) {
 // jog's direction is turned round, so rolling the wheel up moves a list up and a value up.
 // The keys (-, +, UP, DOWN) call dt_move() directly and are not affected.
 static bool dt_jog_sets_value(void) {
+#ifdef DT_CLOCK
+  if (U.view == V_CLOCK) return U.clk_edit;
+#endif
   switch (U.view) {
   case V_TUNE: case V_CHECK: case V_CHART: return true;
   case V_COAXT: return U.cx_step == 0;
@@ -3814,6 +3895,7 @@ static void dt_move(int dir) {
   if (U.view == V_TUNE) { dt_tune_move(dir); return; }
 #ifdef DT_CAL_SETS
   if (U.view == V_SETNAME) { dt_name_move(dir); return; }
+  if (U.view == V_CLOCK && U.clk_edit) { dt_clock_step(dir); return; }
 #endif
   if (U.view == V_COAXT) {                         // jog sets the real length
     if (U.cx_step != 0) return;
@@ -3938,6 +4020,14 @@ static void dt_key(int k) {
     dt_back();
     break;
 #ifdef DT_CAL_SETS
+  case V_CLOCK:                                      // BACK, minus, plus, SET
+    if (k == 0) { dt_back(); break; }
+    if (k == 3) { dt_clock_save(); break; }
+    dt_clock_step(k == 1 ? -1 : 1);
+    dt_render();
+    for (systime_t t0 = chVTGetSystemTimeX(); touch_check() != EVT_TOUCH_NONE; chThdSleepMilliseconds(10))   // held: it goes on
+      if (chVTGetSystemTimeX() - t0 > MS2ST(520)) { dt_clock_step(k == 1 ? -1 : 1); dt_render(); t0 += MS2ST(120); }
+    break;
   case V_SETNAME:                                    // BACK, CLEAR, SAVE
     if (k == 0) dt_back();
     else if (k == 1) { U.nm[0] = 0; U.nm_shift = 1; U.kp_err = NULL; U.dirty = true; }
@@ -4156,6 +4246,9 @@ static void dt_touch(int lx, int ly) {
         U.clr_armed = 0;
 #endif
       }
+#endif
+#ifdef DT_CLOCK
+      if (U.view == V_CLOCK && i != U.sel) U.clk_edit = 0;   // the new row starts being changed, not the other way round
 #endif
       U.sel = i; dt_select();
     }

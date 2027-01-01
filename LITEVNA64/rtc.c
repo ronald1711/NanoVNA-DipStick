@@ -1,13 +1,13 @@
 /*
- * DipStick for the LiteVNA 64: does this unit have a clock that runs while it is off? (console: clock)
- * A test, nothing in DipStick uses the clock yet. The chip's RTC needs a 32.768 kHz crystal (PC14, PC15)
- * and a supply that stays when the unit is switched off; neither is known for this board. Nothing here
- * is touched until the command is typed.
+ * DipStick for the LiteVNA 64: the chip's clock (RTC). It has its own 32.768 kHz crystal on this board and runs
+ * on while the unit is off: seen on a unit with HW 64-0.3.1, where the stock firmware had left it running.
+ * It is used only after it was set here (the mark): what another firmware keeps in it is not our time.
  * Registers: Artery's AT32F403A/407 headers (crm, pwc, bpr, rtc).
  * GPL v3 or later, like DipStick and AetherVNA.
  */
 #include "aether/hw.h"
 #include "board.h"
+#include "datetime.h"
 
 #define BPDC      REG(CRM + 0x20)        /* LEXTEN 0, LEXTSTBL 1, RTCSEL 9:8, RTCEN 15 */
 #define PWC_CTRL  REG(0x40007000)        /* BPWEN 8 */
@@ -17,7 +17,9 @@
 #define RTC_DIVL  REG(0x4000280C)
 #define RTC_CNTH  REG(0x40002818)
 #define RTC_CNTL  REG(0x4000281C)
-#define MARK      0xD15Cu
+#define MARK      0xD15Du                /* set, as the time on the wall (the test in sd5 used 0xD15C) */
+#define RUNS      (1u << 15 | 1u << 8 | 3u)
+#define RUNS_MASK (1u << 15 | 3u << 8 | 3u)
 
 static int wait_bit(uint32_t bit)        /* at most 50 ms: without its clock the RTC never answers */
 {
@@ -32,6 +34,19 @@ static int rtc_write(volatile uint32_t *hi, volatile uint32_t *lo, uint32_t v)
     RTC_CTRLL = 0x0F;
     return wait_bit(1u << 5);
 }
+static int rtc_open(void)                /* 1 = it runs from its crystal, and its registers can be read */
+{
+    static uint8_t fresh;
+    CRM_APB1EN |= 3u << 27;              /* BPR and PWC */
+    PWC_CTRL |= 1u << 8;
+    if ((BPDC & RUNS_MASK) != RUNS) return 0;
+    if (!fresh) {                        /* after a restart the registers are old until the next tick */
+        RTC_CTRLL &= ~(1u << 3);
+        if (!wait_bit(1u << 3)) return 0;
+        fresh = 1;
+    }
+    return 1;
+}
 static uint32_t rtc_count(void)
 {
     uint32_t h, l;
@@ -39,53 +54,50 @@ static uint32_t rtc_count(void)
     return h << 16 | l;
 }
 
-static int word(const char **p, const char *w)
+uint32_t rtc_now(void)
 {
-    const char *s = *p;
-    while (*w && *s == *w) s++, w++;
-    if (*w || (*s && *s != ' ')) return 0;
-    while (*s == ' ') s++;
-    *p = s;
-    return 1;
+    if (!rtc_open() || (BPR_DT1 & 0xFFFF) != MARK) return 0;
+    uint32_t t = rtc_count();
+    lv_date_t v = lv_date(t);
+    return lv_date_ok(&v) ? t : 0;
 }
 
+int rtc_set(uint32_t t)
+{
+    lv_date_t v = lv_date(t);
+    if (!lv_date_ok(&v)) return 0;
+    if (!rtc_open()) {                   /* a unit where nothing started it yet */
+        if ((BPDC >> 8 & 3) > 1) return 0;                        /* another clock source: only a reset of the whole area changes it */
+        BPDC |= 1;
+        for (int i = 0; i < 300 && !(BPDC & 2); i++) { delay_us(10000); wdt_feed(); }
+        if (!(BPDC & 2)) { BPDC &= ~1u; return 0; }               /* no crystal */
+        BPDC |= 1u << 8; BPDC |= 1u << 15;
+        if (!rtc_open()) return 0;
+    }
+    BPR_DT1 = 0;                         /* not ours until all of it worked */
+    if (!rtc_write(&RTC_DIVH, &RTC_DIVL, 32767) || !rtc_write(&RTC_CNTH, &RTC_CNTL, t)) return 0;
+    BPR_DT1 = MARK;
+    uint32_t now = rtc_now();
+    return now >= t && now - t <= 2;
+}
+
+/* The console's `clock` and `clock set <seconds>` */
 void rtc_command(const char *a)
 {
     while (*a == ' ') a++;
-    CRM_APB1EN |= 3u << 27;              /* BPR and PWC */
-    PWC_CTRL |= 1u << 8;
-    uint32_t src = BPDC >> 8 & 3;
-    if (word(&a, "start")) {
-        if (src > 1) { con_puts("error: another firmware set a different clock source; left alone\r\n"); return; }
-        BPDC |= 1;
-        BPR_DT1 = MARK;
-        con_puts("crystal switched on, mark written; type clock after a few seconds\r\n");
-        return;
-    }
-    if (word(&a, "stop")) {
-        if (BPDC & 1u << 15) { con_puts("the clock is running and stays on\r\n"); return; }
-        BPDC &= ~1u; BPR_DT1 = 0;
-        con_puts("crystal switched off\r\n");
-        return;
-    }
-    if ((BPDC & 3) == 3 && !(BPDC & 1u << 15) && src <= 1) {      /* the crystal runs: seconds from here on */
-        BPDC |= 1u << 8; BPDC |= 1u << 15;
-        if (!rtc_write(&RTC_DIVH, &RTC_DIVL, 32767)) con_puts("error: the clock does not take its divider\r\n");
-    }
-    if (word(&a, "set")) {
-        uint32_t v = 0;
+    if (*a) {
+        const char *w = "set ";
+        while (*w && *a == *w) a++, w++;
+        uint32_t t = 0;
         int n = 0;
-        for (; *a >= '0' && *a <= '9'; a++, n++) v = v * 10 + (uint32_t)(*a - '0');
-        if (!n || n > 10 || *a) { con_puts("error: clock set <seconds since 1970>\r\n"); return; }
-        if (!(BPDC & 1u << 15) || !rtc_write(&RTC_CNTH, &RTC_CNTL, v)) { con_puts("error: no clock running\r\n"); return; }
-    } else if (*a) { con_puts("error: clock, clock start, clock set <seconds>, clock stop\r\n"); return; }
-    uint32_t b = BPDC;
-    con_puts("crystal "); con_puts(!(b & 1) ? "off" : b & 2 ? "running" : "on, not running");
-    con_puts(", mark "); con_puts((BPR_DT1 & 0xFFFF) == MARK ? "kept" : "none");
-    con_puts(", seconds ");
-    if (b & 1u << 15) {
-        RTC_CTRLL &= ~(1u << 3);                                  /* fresh values after a restart */
-        if (wait_bit(1u << 3)) con_udec(rtc_count()); else con_puts("no answer");
-    } else con_puts("none");
-    con_puts(", bpdc "); con_hex(b, 8); con_puts("\r\n");
+        for (; !*w && *a >= '0' && *a <= '9' && n < 10; a++, n++) t = t * 10 + (uint32_t)(*a - '0');
+        if (*w || n != 10 || *a) { con_puts("error: clock, or clock set <seconds since 1970, local time>\r\n"); return; }
+        if (!rtc_set(t)) { con_puts("error: the clock could not be set\r\n"); return; }
+    }
+    int runs = rtc_open();
+    uint32_t t = rtc_now();
+    char b[24];
+    if (t) { lv_iso(b, t); con_puts(b); } else con_puts(runs ? "not set" : "no clock running");
+    con_puts(", seconds "); con_udec(runs ? rtc_count() : 0);
+    con_puts(", bpdc "); con_hex(BPDC, 8); con_puts("\r\n");
 }

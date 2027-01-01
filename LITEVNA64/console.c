@@ -26,7 +26,7 @@ void console_line(char *line)
         con_puts("version     what is running\r\n"
                  "capture     the screen as text (AetherVNA's host/screenshot.py makes a PNG)\r\n"
                  "shot        the screen as a BMP on the microSD card (SCREENS folder)\r\n"
-                 "clock       test: is there a clock that runs while the unit is off (clock start, clock set <seconds>, clock stop)\r\n"
+                 "clock       the date and time (clock set <seconds since 1970, local time> sets it)\r\n"
                  "erase       forget every DipStick setting and calibration\r\n"
                  "bootloader  restart ready for a firmware file\r\n"
                  "reset       restart\r\n");

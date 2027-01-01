@@ -28,6 +28,7 @@
 #define __USE_SD_CARD__                     // Settings > Back up to SD / Restore from SD (dt_ui.c); the card is sd.c
 #include "FatFs/ff.h"
 #include "export.h"
+#include "datetime.h"
 int shot_data(const char *name, const exp_sweep_t *s);   // shot.c
 
 //------------------------------------------------------------------------------
@@ -902,13 +903,14 @@ static uint64_t shot_freq(int i) { return getFrequency(i); }
 // On Antenna Check and the charts the sweep is saved too (.S1P and .CSV). The push cut the running sweep short,
 // so a whole new one is taken first and drawn: the picture and the numbers are then the same sweep.
 static void shot_due(void) {
-  char name[16], msg[28] = "Saved ";
+  char name[16], msg[28] = "Saved ", when[20] = "";
   bool data = (U.view == V_CHECK || U.view == V_CHART) && dt_band >= 0 && frequency1 > frequency0;
   if (data) {
     shot_note("Measuring...");
     operation_requested = OP_NONE;
     dt_sweep_fresh = sweep(false);
     data = dt_sweep_fresh;
+    { uint32_t t = rtc_now(); if (t) lv_iso(when, t); }
     dt_ui_draw(REDRAW_PLOT);
   }
   shot_note("Saving...");
@@ -916,7 +918,7 @@ static void shot_due(void) {
   int r = dipstick_screenshot_sd(name);
   if (r == 1 && data) {
     exp_sweep_t s = {.n = sweep_points, .freq = shot_freq, .s11 = measured[0], .z0 = dt_port_z(),
-                     .cal = dt_cal_state() == 1, .unread = sweep_unread, .version = DT_BUILD, .set = set};
+                     .cal = dt_cal_state() == 1, .unread = sweep_unread, .version = DT_BUILD, .when = *when ? when : NULL, .set = set};
 #ifdef DT_S21
     if (sweep_wants_s21()) { s.s21 = measured[1]; s.thru = (cal_status & CALSTAT_APPLY) && (cal_status & CALSTAT_ET); }
 #endif
