@@ -54,6 +54,10 @@ browser. Wis je de gegevens van de browser, dan zijn ze weg.
 - **Vasthouden als "voor"** bewaart de laatste volledige meting als oranje lijn.
 - **S1P openen als "voor"** doet hetzelfde met een bestand, ook een `SHOTnnnn.S1P` van de SD-kaart.
 
+![Voor en na vergelijken, met demowaarden](doc/voor-en-na.png)
+
+*Demo met verzonnen waarden.*
+
 Vergelijk alleen metingen met dezelfde kabel en dezelfde kalibratieset. Na het sluiten van de pagina is de
 vergelijking weg; sla metingen die je wilt houden op als S1P.
 
@@ -75,6 +79,13 @@ een echte LiteVNA 64: met de kabels aan elkaar ligt de lijn daarna vlak op 0 dB.
 | Banddoorlaat | Laat alleen een stuk rond de band door | 3 kringen, 0,9 dB verlies, 37 dB op de 2e harmonische |
 | Bandsper (notch) | Houdt alleen de gekozen band tegen | 3 kringen, 43 dB in de hele band |
 | All-pass | Laat alles even sterk door en draait de fase | 4 onderdelen, 180 graden en 45 ns in het midden |
+
+Klik op een type voor een voorbeeld. Dit is steeds de demo, met verzonnen meetwaarden.
+
+<details><summary>Banddoorlaat voor 20 m</summary><img src="doc/banddoorlaat.png" alt="Banddoorlaatfilter voor 20 m met drie kringen"></details>
+<details><summary>Banddoorlaat afregelen</summary><img src="doc/afregelen.png" alt="Afregelstand: ingezoomd op 20 m, met een aanwijzing voor de trimmers"></details>
+<details><summary>Bandsper voor 20 m</summary><img src="doc/bandsper.png" alt="Bandsperfilter voor 20 m met drie kringen"></details>
+<details><summary>All-pass voor 20 m, met de fasegrafiek</summary><img src="doc/all-pass.png" alt="All-pass voor 20 m: 180 graden in het midden van de band"></details>
 
 ### Ontwerpen
 

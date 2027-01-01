@@ -11,6 +11,12 @@
 > | S1P and CSV files on the SD card, date and time | this fork |
 > | [Web app for live SWR and filters](LITEVNA64/webapp/README.md) (in Dutch) | this fork |
 >
+> | On the unit | Web app, antenna | Web app, filters |
+> |---|---|---|
+> | <img src="LITEVNA64/doc/antenna-check.png" width="200" alt="Antenna Check on the LiteVNA 64 with a 50 ohm load: SWR 1.00"> | <img src="LITEVNA64/webapp/doc/voor-en-na.png" width="290" alt="Web app: SWR on 20 m, before and after"> | <img src="LITEVNA64/webapp/doc/filters.png" width="220" alt="Web app: a 20 m low-pass filter, measured over the design"> |
+>
+> The left picture is a real LiteVNA 64 with the 50 ohm LOAD on PORT 1. The web app pictures show its built-in demo, not measurements.
+>
 > Run on one unit, HW 64-0.3.1. Going back to the stock firmware has failed on a unit with that hardware version: read the
 > [LiteVNA 64 notes](LITEVNA64/README.md) before you flash anything. The code was written with Claude Code.
 

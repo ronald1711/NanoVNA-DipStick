@@ -204,6 +204,12 @@ file (`bmp.c`, `shot.c`). The console command `shot` does the same.
 On Antenna Check and the charts a whole new sweep is taken first, and saved under the same number as
 SHOT0001.S1P (Touchstone, for NanoVNA-Saver and the like) and SHOT0001.CSV (`export.c`).
 
+Three of them, from a LiteVNA 64 (HW 64-0.3.1) with the 50 ohm LOAD on PORT 1, made with an earlier build of this fork:
+
+| Antenna Check | Smith chart | Multi-band scan |
+|---|---|---|
+| <img src="doc/antenna-check.png" width="240" alt="Antenna Check: SWR 1.00 on 20 m"> | <img src="doc/smith-chart.png" width="240" alt="Smith chart: the marker in the middle"> | <img src="doc/multi-band-scan.png" width="240" alt="Multi-band scan: SWR 1.00 from 160 m to 10 m"> |
+
 ## Web app (in Dutch)
 
 [`webapp/`](webapp/README.md) is a small page that shows the SWR live over USB and designs and measures filters, with antenna profiles, a before/after
