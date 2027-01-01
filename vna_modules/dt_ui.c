@@ -110,7 +110,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
                                   // 4" V2_2, which builds the 2.0 features (NANOVNA_V2/Makefile DT_FEATURES)
 #endif
 #define DT_FV2_VERSION "V0.17"    // the NanoVNA-F V2 port's own version (the same number is in NANOVNA_F_V2/Makefile)
-#define DT_LITEVNA_VERSION "V2.1-test4-sd6"  // the LiteVNA 64 port's own version (the same number is in LITEVNA64/compile.sh)
+#define DT_LITEVNA_VERSION "V2.1-test4-sd7"  // the LiteVNA 64 port's own version (the same number is in LITEVNA64/compile.sh)
 #if defined(DT_FV2)
 #if defined(DT_DEEPVNA)           // DeepVNA 101: its own version number (the same number is in NANOVNA_F_V2/Makefile)
 #undef DT_FV2_VERSION
@@ -3031,7 +3031,12 @@ static int dt_sd_restore(uint8_t mark) {
     DT_LOG("sd restore %d: %s", id, ok ? "ok" : "skip");
     if (!ok) continue;
     if (mark) current_props._reserved = mark;
-    if (caldata_save(id) == 0) n++;
+#ifdef DT_LITEVNA
+    if (caldata_save(id) != 0) continue;           // not written to the flash: not restored
+#else
+    caldata_save(id);
+#endif
+    n++;
   }
   // Back to a calibration that matches what is on screen
 #ifdef DT_LITEVNA
@@ -3067,7 +3072,7 @@ static void dt_sd_result(int n, const char *what) {
 // format as the old backup. The old DIPSTICK/SLOTn.CAL files are only ever read, never written.
 //------------------------------------------------------------------------------
 #ifndef DT_SET_DEFAULTS        // names until the card has its own DIPSTICK/SETS.TXT
-#define DT_SET_DEFAULTS "Direct op poort", "Kabel A", "Kabel B"
+#define DT_SET_DEFAULTS "Direct", "Cable A", "Cable B"
 #endif
 #define DT_SETS_TXT_MAX 4096   // a longer SETS.TXT is read up to here, and not changed by RENAME
 _Static_assert(sizeof spi_buffer >= DT_SETS_TXT_MAX + sizeof(FATFS) + sizeof(FIL), "SETS.TXT fits beside the card's buffers");
