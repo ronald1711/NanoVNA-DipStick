@@ -1,7 +1,8 @@
 # LiteVNA meten: webapp voor de LiteVNA 64
 
 *In short: a small web page (in Dutch) that shows the SWR of an antenna live over USB, with profiles,
-before/after comparison and S1P/CSV files, and a Filters tab: design a low-pass filter and lay the measured S21 over it. It needs Chrome or Edge on a computer and this fork's firmware (sd8 or newer).*
+before/after comparison and S1P/CSV files, and a Filters tab: design a low-pass, high-pass, band-pass,
+band-stop or all-pass filter and lay the measured S21 over it. It needs Chrome or Edge on a computer and this fork's firmware (sd8 or newer).*
 
 ![Het scherm met demowaarden](doc/scherm.png)
 
@@ -65,13 +66,23 @@ vergelijking weg; sla metingen die je wilt houden op als S1P.
 **Nog niet geprobeerd met een echt filter.** Het rekenwerk is vergeleken met scikit-rf en het meten met een nagemaakte
 LiteVNA.
 
+### Typen
+
+| Type | Wat het doet | Voorstel voor 20 m (berekend) |
+|---|---|---|
+| Laagdoorlaat | Laat lage frequenties door. Achter een zender, tegen harmonischen | 7 onderdelen, 0,28 dB verlies, 46 dB op de 2e harmonische |
+| Hoogdoorlaat | Laat hoge frequenties door. Voor een ontvanger, tegen middengolfzenders | 5 onderdelen, 0,22 dB verlies, 32 dB op de halve frequentie |
+| Banddoorlaat | Laat alleen een stuk rond de band door | 3 kringen, 0,9 dB verlies, 37 dB op de 2e harmonische |
+| Bandsper (notch) | Houdt alleen de gekozen band tegen | 3 kringen, 43 dB in de hele band |
+| All-pass | Laat alles even sterk door en draait de fase | 4 onderdelen, 180 graden en 45 ns in het midden |
+
 ### Ontwerpen
 
-Kies een band. De app zoekt een laagdoorlaatfilter van 5 of 7 onderdelen met gangbare condensatoren en hele windingen
-op een ringkern. Het voorstel onderdrukt de 2e harmonische zo goed mogelijk, terwijl de SWR in de band laag blijft, ook
-als de onderdelen 5% afwijken. Heb je andere onderdelen, vul dan je eigen waarden in: de oranje lijn rekent mee.
+Kies een type en een band, of vul je eigen frequenties in (0,1 tot 200 MHz). De app zoekt een ontwerp met gangbare
+condensatoren en hele windingen op een ringkern. Heb je andere onderdelen, vul dan je eigen waarden in: de oranje lijn
+rekent mee.
 
-Voor 20 m is het voorstel met 7 onderdelen en E12:
+Voor laagdoorlaat op 20 m, met 7 onderdelen en E12:
 
 | Onderdeel | Waarde |
 |---|---|
@@ -80,9 +91,12 @@ Voor 20 m is het voorstel met 7 onderdelen en E12:
 | L2, L6 | 16 windingen op T37-6 (0,77 µH) |
 | L4 | 17 windingen op T37-6 (0,87 µH) |
 
-Berekend: 0,28 dB verlies, 45,7 dB onderdrukking op 28 MHz en 73 dB op 42 MHz. De berekening gaat uit van gewone
-verliezen in de onderdelen, maar niet van bedrading, behuizing en spoelen die elkaar beïnvloeden. Een gebouwd filter
-wijkt dus af, vooral bij hoge demping.
+- **Banddoorlaat:** hoe smaller, hoe meer verlies. De breedte moet tussen 2% en 30% van de frequentie liggen. Voor een
+  breder filter zet je een hoogdoorlaat- en een laagdoorlaatfilter achter elkaar. Met 2 kringen is de onderdrukking van
+  de 2e harmonische maar ongeveer 12 dB.
+- **Banddoorlaat en bandsper** moet je afregelen. De app noemt per kring een vaste condensator met een trimmer.
+- De berekening gaat uit van gewone verliezen in de onderdelen (Q 150 voor spoelen), maar niet van bedrading, behuizing
+  en spoelen die elkaar beïnvloeden. Een gebouwd filter wijkt dus af, vooral bij hoge demping en boven 50 MHz.
 
 ### Meten
 
@@ -91,13 +105,16 @@ wijkt dus af, vooral bij hoge demping.
    HF-kalibratie meestal bij 31 MHz stopt, terwijl de 3e harmonische van 20 m op 42 MHz ligt.
 3. Haal de kabels los, zet het filter ertussen en klik op **Start meten**.
 
-Je ziet de gemeten lijn (blauw) over het ontwerp (oranje). Ligt het kantelpunt meer dan 3% verkeerd, dan zegt de app of
-je de windingen uit elkaar of juist naar elkaar toe moet schuiven. De grenzen voor Goed kies je zelf; ze zeggen niets
-over wettelijke eisen.
+Je ziet de gemeten lijn (blauw) over het ontwerp (oranje). Bij *Grafiek* kies je doorlaat, fase of vertraging. Ligt het
+kantelpunt of het midden verkeerd, dan zegt de app welke kant je op moet met windingen of trimmers. De grenzen voor
+Goed kies je zelf; ze zeggen niets over wettelijke eisen.
+
+**Afregelen:** kies bij banddoorlaat of bandsper *Bereik: Afregelen*. De app meet dan alleen een klein stuk met 51 punten
+en ververst sneller. Nul zetten doe je één keer voor beide bereiken. Kies daarna weer *Alles* voor het oordeel.
 
 - Bij diepe demping meet je op een gegeven moment de ruis van de LiteVNA zelf. De echte demping kan dan hoger zijn.
   Kies 4× of 10× gemiddeld voor een rustiger lijn.
-- Zet opnieuw nul als je andere kabels, een andere kalibratieset, een andere band of een ander aantal punten kiest.
+- Zet opnieuw nul als je andere kabels, een andere kalibratieset, een ander bereik of een ander aantal punten kiest.
 - Een S2P-bestand bevat S11 en S21. S12 en S22 zijn niet gemeten en staan er als 0 in.
 
 ## Goed om te weten
