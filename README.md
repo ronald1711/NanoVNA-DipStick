@@ -1,3 +1,19 @@
+> [!NOTE]
+> **This is a personal fork for the LiteVNA 64**, not an official DipStick release. The project itself, with the releases
+> for every model, is [HamRadioDude/NanoVNA-DipStick](https://github.com/HamRadioDude/NanoVNA-DipStick).
+>
+> This branch (`litevna64-sd`) is LiteVNA 64 2.1 test 4 with these additions:
+>
+> | Addition | By |
+> |---|---|
+> | SD card backup (#360), screenshots (#363), calibration sets (#420) | Lukemaster94, extended here: eight sets that can be named, safer saving |
+> | USB link for NanoVNA-Saver (#458) | haplm |
+> | S1P and CSV files on the SD card, date and time | this fork |
+> | [Web app for live SWR](LITEVNA64/webapp/README.md) (in Dutch) | this fork |
+>
+> Run on one unit, HW 64-0.3.1. Going back to the stock firmware has failed on a unit with that hardware version: read the
+> [LiteVNA 64 notes](LITEVNA64/README.md) before you flash anything. The code was written with Claude Code.
+
 # DipStick: Dude Tested and Friends firmware for the NanoVNA
 
 DipStick makes a NanoVNA easy to use: hold it with the connectors on top, pick

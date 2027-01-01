@@ -110,6 +110,19 @@ export function values(p) {                                    // from S11, agai
   return { swr: g < 1 ? (1 + g) / (1 - g) : Infinity, rl: g > 0 ? -20 * Math.log10(g) : Infinity,
            r: d > 0 ? 50 * (1 - g * g) / d : Infinity, x: d > 0 ? 100 * p.im / d : 0 };
 }
+// S11 at a frequency between two points; null outside the sweep
+export function at(pts, hz) {
+  if (!pts.length || hz < pts[0].hz || hz > pts.at(-1).hz) return null;
+  let a = 0, b = pts.length - 1;
+  while (b - a > 1) { const m = a + b >> 1; if (pts[m].hz <= hz) a = m; else b = m; }
+  const p = pts[a], q = pts[b], t = q.hz > p.hz ? (hz - p.hz) / (q.hz - p.hz) : 0;
+  return { hz, re: p.re + (q.re - p.re) * t, im: p.im + (q.im - p.im) * t };
+}
+// The highest SWR from lo to hi, both ends included; null if the sweep does not cover them
+export function worst(pts, lo, hi) {
+  const a = at(pts, lo), b = at(pts, hi);
+  return a && b && [a, ...pts.filter(p => p.hz > lo && p.hz < hi), b].reduce((x, y) => Math.hypot(y.re, y.im) > Math.hypot(x.re, x.im) ? y : x);
+}
 export const best = pts => pts.reduce((a, b) => Math.hypot(b.re, b.im) < Math.hypot(a.re, a.im) ? b : a);
 
 const two = n => String(n).padStart(2, '0');
@@ -120,6 +133,27 @@ export function s1p(sw, name, demo) {
   return ['! DipStick LiteVNA 64, over USB', ...(demo ? ['! DEMO: simulated, not a measurement'] : []), ...(plain(name) ? ['! Name: ' + plain(name)] : []),
     '! Measured ' + stamp(sw.when), '! S11 at PORT 1. Calibrated only where the unit has a calibration', '# Hz S RI R 50',
     ...sw.points.map(p => `${p.hz} ${p.re.toFixed(8)} ${p.im.toFixed(8)}`)].join('\r\n') + '\r\n';
+}
+// Touchstone, one port: RI, MA or DB, any frequency unit, 50 ohm
+export function readS1p(text) {
+  let unit = 1e9, fmt = 'MA', r = 50, seen = false; const points = [], info = {};
+  for (const raw of text.split(/\r?\n/)) {
+    const note = raw.match(/^! (Name|Measured)[: ] *(.+)$/); if (note) info[note[1]] = note[2].trim();
+    const s = raw.split('!')[0].trim(); if (!s) continue;
+    if (s[0] === '#') {
+      if (seen) continue; seen = true;
+      const w = s.slice(1).trim().toUpperCase().split(/\s+/);
+      w.forEach((x, i) => { const u = { HZ: 1, KHZ: 1e3, MHZ: 1e6, GHZ: 1e9 }[x]; if (u) unit = u; if (['RI', 'MA', 'DB'].includes(x)) fmt = x; if (x === 'R') r = +w[i + 1]; if (['Y', 'Z', 'G', 'H'].includes(x)) throw new Error('dit bestand bevat geen S-parameters'); });
+      continue;
+    }
+    const v = s.split(/\s+/).map(Number);
+    if (v.length !== 3 || !v.every(Number.isFinite)) throw new Error('dit is geen leesbaar S1P-bestand');
+    const m = fmt === 'DB' ? 10 ** (v[1] / 20) : v[1], h = v[2] * Math.PI / 180;
+    points.push({ hz: Math.round(v[0] * unit), ...(fmt === 'RI' ? { re: v[1], im: v[2] } : { re: m * Math.cos(h), im: m * Math.sin(h) }) });
+  }
+  if (points.length < 2 || points.length > 100000 || points.some((p, i) => i && p.hz <= points[i - 1].hz)) throw new Error('dit is geen leesbaar S1P-bestand');
+  if (r !== 50) throw new Error('dit bestand is niet voor 50 ohm');
+  return { points, name: info.Name ?? '', when: info.Measured ?? '' };
 }
 export function csv(sw) {
   const f = (v, n, lim) => Math.max(-lim, Math.min(lim, v)).toFixed(n);

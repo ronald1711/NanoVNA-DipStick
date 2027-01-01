@@ -1,5 +1,5 @@
-:root { color-scheme: light; --page:#f5f5f4; --surface:#fff; --ink:#191919; --soft:#666; --grid:#e4e4e2; --band:#f1f1ef; --line:#c9c9c6; --series:#257de0; --btn:#1b64be; --bad:#b32425; }
-@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page:#111; --surface:#191919; --ink:#efefef; --soft:#9c9c9c; --grid:#2e2e2e; --band:#232323; --line:#444; --series:#338ced; --btn:#2370cd; --bad:#ff8b8b; } }
+:root { color-scheme: light; --page:#f5f5f4; --surface:#fff; --ink:#191919; --soft:#666; --grid:#e4e4e2; --band:#f1f1ef; --line:#c9c9c6; --series:#257de0; --ref:#f47230; --btn:#1b64be; --bad:#b32425; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page:#111; --surface:#191919; --ink:#efefef; --soft:#9c9c9c; --grid:#2e2e2e; --band:#232323; --line:#444; --series:#338ced; --ref:#e76624; --btn:#2370cd; --bad:#ff8b8b; } }
 * { box-sizing: border-box; }
 body { margin: 0 auto; max-width: 1100px; padding: 16px; background: var(--page); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; }
 header { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -12,6 +12,10 @@ button { cursor: pointer; }
 button.main { background: var(--btn); border-color: var(--btn); color: #fff; }
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+#profiles { margin-bottom: 12px; } #compare { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+#verdict { min-height: 30px; margin: 20px 0 0; font-size: 20px; font-weight: 600; } #verdict + dl { margin-top: 8px; }
+.was { display: block; font-size: 14px; font-weight: 400; color: var(--soft); min-height: 20px; }
+#legend { margin: 0 0 4px; font-size: 14px; color: var(--soft); } .key { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--series); vertical-align: middle; margin: 0 6px 0 0; } .key.ref { border-color: var(--ref); margin-left: 16px; }
 #save label { flex: 1 1 220px; } #save { margin: 16px 0; } #saved { color: var(--soft); align-self: center; }
 #figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 24px; margin: 20px 0; }
 dt { font-size: 14px; color: var(--soft); } dd { margin: 0; font-size: 24px; font-weight: 600; white-space: nowrap; }
@@ -20,7 +24,7 @@ figcaption { font-weight: 600; margin-bottom: 8px; } #progress { color: var(--so
 #plot { position: relative; } #chart { display: block; width: 100%; height: 400px; touch-action: pan-y; }
 #chart text { fill: var(--soft); font-size: 13px; } .grid { stroke: var(--grid); } .band { fill: var(--band); }
 .limit { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 6 4; }
-.swr { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .old { opacity: .35; }
+.swr { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .ref { fill: none; stroke: var(--ref); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; } .old { opacity: .5; }
 .dot { fill: var(--series); stroke: var(--surface); stroke-width: 2; } .cross { stroke: var(--soft); }
 #tip { position: absolute; top: 8px; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 14px; white-space: pre; }
 .note { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; } .bad { color: var(--bad); border-color: var(--bad); }

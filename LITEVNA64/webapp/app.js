@@ -1,10 +1,11 @@
-import { Link, LiteVNA, values, best, s1p, csv, fileName } from './lite.js';
+import { Link, LiteVNA, values, best, at, worst, s1p, readS1p, csv, fileName, stamp } from './lite.js';
 const $ = id => document.getElementById(id), DEMO = new URLSearchParams(location.search).has('demo');
 // Amateur bands, IARU region 1
 const BANDS = [['HF, 3–30 MHz', 3, 30], ['160 m', 1.81, 2], ['80 m', 3.5, 3.8], ['40 m', 7, 7.2], ['30 m', 10.1, 10.15], ['20 m', 14, 14.35], ['17 m', 18.068, 18.168],
   ['15 m', 21, 21.45], ['12 m', 24.89, 24.99], ['10 m', 28, 29.7], ['6 m', 50, 52], ['2 m', 144, 146], ['70 cm', 430, 440]];
-let port, link, vna, busy = false, active = false, running = false, last = null, shown = [], view = null, mark = null;
+let port, link, vna, busy = false, active = false, running = false, last = null, shown = [], view = null, mark = null, ref = null, limit = 2;
 const nl = (v, n) => Number.isFinite(v) ? v.toLocaleString('nl-NL', { minimumFractionDigits: n, maximumFractionDigits: n }) : '∞';
+const short = v => v.toLocaleString('nl-NL', { maximumFractionDigits: 2 });
 const mhz = hz => nl(hz / 1e6, 3), swrText = v => v > 99 ? '> 99' : nl(v, 2);
 const say = t => { $('status').textContent = t; };
 const fail = e => { $('error').textContent = e ? 'Fout: ' + (e.message || e) : ''; $('error').hidden = !e; };
@@ -19,7 +20,8 @@ function readRange() {
   const num = id => { const s = $(id).value.trim().replace(',', '.'); return /^\d+(\.\d+)?$/.test(s) ? Math.round(s * 1e6) : NaN; };
   const from = num('from'), to = num('to'), n = +$('points').value, b = BANDS[$('band').value];
   if (!(from >= 50000 && to <= 6.3e9 && to - from >= 1000)) throw new Error('kies een bereik tussen 0,05 en 6300 MHz, met Van lager dan Tot');
-  return { from, to, n, band: b && +$('band').value ? b : null };
+  const band = b && +$('band').value ? b : null;       // judged: the band itself, or a range of your own; not all of HF
+  return { from, to, n, band, judge: band ? [band[1] * 1e6, band[2] * 1e6] : b ? null : [from, to] };
 }
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -35,9 +37,10 @@ function draw() {
   for (let s = 1; s <= top + 1e-9; s += sy) { el('line', { class: 'grid', x1: L, x2: R, y1: Y(s), y2: Y(s) }); el('text', { x: L - 8, y: Y(s) + 4, 'text-anchor': 'end' }, nl(s, sy % 1 ? (sy === .5 ? 1 : 2) : 0)); }
   const span = (v.to - v.from) / 1e6, raw = span / Math.max(2, W / 130), p = 10 ** Math.floor(Math.log10(raw)), sx = [1, 2, 5, 10].map(k => k * p).find(k => k >= raw), dec = Math.max(0, -Math.floor(Math.log10(sx) + 1e-9));
   for (let k = Math.ceil(v.from / 1e6 / sx - 1e-9); k * sx <= v.to / 1e6 + 1e-9; k++) { const x = X(k * sx * 1e6); el('text', { x, y: H - 8, 'text-anchor': x > R - 20 ? 'end' : x < L + 20 ? 'start' : 'middle' }, nl(k * sx, dec)); }
-  if (top > 2) { el('line', { class: 'limit', x1: L, x2: R, y1: Y(2), y2: Y(2) }); el('text', { x: R - 4, y: Y(2) - 6, 'text-anchor': 'end' }, 'SWR 2'); }
+  if (limit < top) { el('line', { class: 'limit', x1: L, x2: R, y1: Y(limit), y2: Y(limit) }); el('text', { x: R - 4, y: Y(limit) - 6, 'text-anchor': 'end' }, 'SWR ' + short(limit)); }
   el('clipPath', { id: 'clip' }).innerHTML = `<rect x="${L}" y="${T}" width="${R - L}" height="${B - T + 2}"/>`;
   const path = (pts, cls) => pts.length > 1 && el('path', { class: cls, 'clip-path': 'url(#clip)', d: pts.map((q, i) => (i ? 'L' : 'M') + X(q.hz).toFixed(1) + ' ' + Y(values(q).swr).toFixed(1)).join('') });
+  if (ref) path(ref.points.filter((q, i, a) => (a[i + 1] ?? q).hz >= v.from && (a[i - 1] ?? q).hz <= v.to), 'ref');
   const pts = shown.length > 1 ? shown : [];
   if (last && last.view === v && pts !== last.points) path(last.points.filter(q => !pts.length || q.hz >= pts.at(-1).hz), 'swr old');
   path(pts, 'swr');
@@ -50,25 +53,39 @@ function draw() {
     mark = Math.max(0, Math.min(all.length - 1, mark));
     const q = all[mark], z = values(q), x = X(q.hz);
     el('line', { class: 'cross', x1: x, x2: x, y1: T, y2: B }); if (z.swr <= top) el('circle', { class: 'dot', cx: x, cy: Y(z.swr), r: 4 });
-    $('tip').textContent = `SWR ${swrText(z.swr)}\n${mhz(q.hz)} MHz\nR ${nl(z.r, 1)} Ω\nX ${nl(z.x, 1)} Ω`;
+    const o = ref && at(ref.points, q.hz);
+    $('tip').textContent = `SWR ${swrText(z.swr)}${o ? ` (voor: ${swrText(values(o).swr)})` : ''}\n${mhz(q.hz)} MHz\nR ${nl(z.r, 1)} Ω\nX ${nl(z.x, 1)} Ω`;
     const w = $('tip').offsetWidth; $('tip').style.left = (x + 12 + w > W ? x - 12 - w : x + 12) + 'px';
   }
 }
-function figures() {
-  const pts = last.points, i = pts.indexOf(best(pts)), m = pts[i], v = values(m), ok = k => pts[k] && values(pts[k]).swr <= 2;
+function put(id, now, was) { const e = $(id); e.textContent = now; if (ref) { const s = document.createElement('span'); s.className = 'was'; s.textContent = was ? 'voor: ' + was : ''; e.append(s); } }
+function numbers(pts) {
+  const i = pts.indexOf(best(pts)), m = pts[i], v = values(m), ok = k => pts[k] && values(pts[k]).swr <= limit;
   let a = i, b = i; while (ok(a - 1)) a--; while (ok(b + 1)) b++;
-  $('f-swr').textContent = swrText(v.swr); $('f-hz').textContent = mhz(m.hz) + ' MHz'; $('f-r').textContent = nl(v.r, 1) + ' Ω'; $('f-x').textContent = nl(v.x, 1) + ' Ω';
   const w = pts[b].hz - pts[a].hz, edge = a === 0 || b === pts.length - 1;
-  $('f-bw').textContent = v.swr > 2 ? 'nergens' : (edge ? '≥ ' : '') + (w < 1e6 ? nl(w / 1e3, 0) + ' kHz' : nl(w / 1e6, 2) + ' MHz');
+  return [swrText(v.swr), mhz(m.hz) + ' MHz', nl(v.r, 1) + ' Ω', nl(v.x, 1) + ' Ω', v.swr > limit ? 'nergens' : (edge ? '≥ ' : '') + (w < 1e6 ? nl(w / 1e3, 0) + ' kHz' : nl(w / 1e6, 2) + ' MHz')];
+}
+function figures() {
+  $('l-bw').textContent = `SWR ${short(limit)} of lager`;
+  $('legend').hidden = !ref; $('drop').hidden = !ref; if (ref) $('l-ref').textContent = 'Voor: ' + ref.label;
+  if (!last) return;
+  // "before" on the same frequencies as now, and only where it has them all
+  const old = ref && last.points.map(p => at(ref.points, p.hz)), was = old && old.every(Boolean) ? numbers(old) : [];
+  numbers(last.points).forEach((t, i) => put(['f-swr', 'f-hz', 'f-r', 'f-x', 'f-bw'][i], t, was[i]));
+  const j = last.view.judge, w = j && worst(last.points, ...j);
+  $('verdict').textContent = '';
+  if (w) { const s = values(w).swr, where = last.view.band ? 'op ' + last.view.band[0] : 'in dit bereik';
+    $('verdict').textContent = `${s <= limit ? '✓ Goed' : '✗ Niet goed'}: hoogste SWR ${where} is ${swrText(s)} bij ${mhz(w.hz)} MHz (grens ${short(limit)})`; }
   if ($('rows').closest('details').open) table();
 }
 function table() {
   $('rows').replaceChildren(...(last?.points ?? []).map(p => { const v = values(p), tr = document.createElement('tr');
-    for (const t of [mhz(p.hz), swrText(v.swr), nl(v.r, 1), nl(v.x, 1), nl(v.rl, 1)]) tr.insertCell().textContent = t; return tr; }));
+    const o = ref && at(ref.points, p.hz);
+    for (const t of [mhz(p.hz), swrText(v.swr), o ? swrText(values(o).swr) : '–', nl(v.r, 1), nl(v.x, 1), nl(v.rl, 1)]) tr.insertCell().textContent = t; return tr; }));
 }
 function buttons() {
   $('connect').textContent = vna ? 'Verbreken' : 'Verbinden'; $('connect').disabled = busy; $('go').disabled = !vna;
-  $('go').textContent = running ? 'Stop' : 'Start meten'; $('save-s1p').disabled = $('save-csv').disabled = !last;
+  $('go').textContent = running ? 'Stop' : 'Start meten'; $('save-s1p').disabled = $('save-csv').disabled = $('hold').disabled = !last;
 }
 
 async function connect(p) {
@@ -114,6 +131,49 @@ function save(ext) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000); $('saved').textContent = 'Opgeslagen in Downloads: ' + file;
 }
 
+// "Before": a sweep held here, or an S1P file
+function setRef(r) { ref = r; figures(); draw(); }
+$('hold').onclick = () => { if (last) setRef({ points: last.points, label: [$('name').value.trim(), stamp(last.when)].filter(Boolean).join(', ') }); };
+$('drop').onclick = () => setRef(null); $('open').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0]; $('file').value = ''; if (!f) return;
+  try { if (f.size > 5e6) throw new Error('dit bestand is te groot'); const r = readS1p(await f.text()); fail(); setRef({ points: r.points, label: [r.name || f.name, r.when].filter(Boolean).join(', ') }); }
+  catch (e) { fail(e); }
+};
+
+// Antenna profiles, kept in this browser
+const KEY = 'litevna-profielen', FIELDS = ['from', 'to', 'points', 'limit', 'scale'];
+function profiles() { try { const p = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(p) ? p.filter(x => x && typeof x.name === 'string' && FIELDS.every(k => typeof x[k] === 'string')) : []; } catch { return []; } }
+function listProfiles(pick = '') {
+  $('profile').replaceChildren(new Option('Geen', ''), ...profiles().map(p => new Option(p.name, p.name))); $('profile').value = pick; $('p-delete').hidden = !pick;
+}
+function setHint(p) { $('p-hint').hidden = !p?.set; $('p-hint').textContent = p?.set ? `Laad eerst op de LiteVNA de kalibratieset “${p.set}”. De app kan niet zien welke set erin staat.` : ''; }
+$('profile').onchange = () => {
+  const p = profiles().find(x => x.name === $('profile').value); $('p-delete').hidden = !p; setHint(p); if (!p) return;
+  const b = BANDS.findIndex(x => x[0] === p.band); $('band').value = b < 0 ? '' : b;
+  for (const k of FIELDS) $(k).value = p[k];
+  $('p-name').value = p.name; $('p-set').value = p.set ?? ''; readLimit(); rangeChanged();
+};
+$('profiles').onsubmit = e => {
+  e.preventDefault(); const name = $('p-name').value.trim();
+  try {
+    if (!name) throw new Error('geef het profiel eerst een naam'); readRange(); if (!readLimit()) return;
+    const p = { name, set: $('p-set').value.trim(), band: BANDS[$('band').value]?.[0] ?? '' }; for (const k of FIELDS) p[k] = $(k).value;
+    localStorage.setItem(KEY, JSON.stringify([...profiles().filter(x => x.name !== name), p].sort((a, b) => a.name.localeCompare(b.name, 'nl'))));
+    fail(); listProfiles(name); setHint(p);
+  } catch (e) { fail(e); }
+};
+$('p-delete').onclick = () => {
+  const name = $('profile').value; if (!name || !confirm(`Profiel “${name}” verwijderen?`)) return;
+  localStorage.setItem(KEY, JSON.stringify(profiles().filter(x => x.name !== name))); listProfiles(); setHint();
+};
+function readLimit() {
+  const s = $('limit').value.trim().replace(',', '.'), v = +s;
+  if (!/^\d+(\.\d+)?$/.test(s) || v < 1.05 || v > 10) { fail('de grens voor Goed moet tussen 1,05 en 10 liggen'); return false; }
+  limit = v; fail(); figures(); draw(); return true;
+}
+$('limit').onchange = readLimit;
+
 $('connect').onclick = async () => {
   if (vna) { busy = true; running = false; buttons(); try { await vna.release(); } catch {} await disconnect(); busy = false; buttons(); return; }
   if (DEMO) return connect((await import('./demo.js')).demoPort());
@@ -131,6 +191,6 @@ svg.onpointerleave = e => { if (e.pointerType === 'mouse') { mark = null; draw()
 svg.onkeydown = e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d && geo) { e.preventDefault(); mark = mark == null ? geo.all.indexOf(best(geo.all)) : mark + d; draw(); } };
 svg.onblur = () => { mark = null; draw(); };
 new ResizeObserver(draw).observe($('plot'));
-$('band').value = 5; pickBand(); $('demo').hidden = !DEMO; buttons(); draw();
+$('band').value = 5; pickBand(); listProfiles(); figures(); $('demo').hidden = !DEMO; buttons(); draw();
 if (!DEMO && !navigator.serial) { fail('deze browser kan geen USB-poort openen. Gebruik Chrome of Edge op een computer.'); $('connect').disabled = true; }
 navigator.serial?.addEventListener('disconnect', e => { if (e.target === port) disconnect('Kabel losgehaald'); });

@@ -17,33 +17,50 @@
 <p id="demo" class="note" hidden>Demo: dit zijn verzonnen waarden, geen echte meting.</p>
 <p id="error" class="note bad" role="alert" hidden></p>
 <main>
+  <form id="profiles">
+    <label>Antenneprofiel <select id="profile"></select></label>
+    <label>Naam <input id="p-name" maxlength="40" placeholder="Bijvoorbeeld dipool 20 m" autocomplete="off"></label>
+    <label>Kalibratieset <input id="p-set" maxlength="16" placeholder="Naam op de LiteVNA" autocomplete="off" size="16"></label>
+    <button id="p-save">Profiel opslaan</button>
+    <button id="p-delete" type="button" hidden>Verwijderen</button>
+  </form>
+  <p id="p-hint" class="note" role="status" hidden></p>
   <form id="range">
     <label>Band <select id="band"></select></label>
     <label>Van (MHz) <input id="from" inputmode="decimal" autocomplete="off" size="9"></label>
     <label>Tot (MHz) <input id="to" inputmode="decimal" autocomplete="off" size="9"></label>
     <label>Punten <select id="points"><option>51</option><option selected>101</option><option>201</option><option>401</option></select></label>
-    <label>SWR tot <select id="scale"><option>2</option><option>3</option><option selected>5</option><option>10</option></select></label>
+    <label>Goed tot SWR <input id="limit" inputmode="decimal" autocomplete="off" size="4" value="2"></label>
+    <label>Schaal tot <select id="scale"><option>2</option><option>3</option><option selected>5</option><option>10</option></select></label>
     <button id="go" class="main" disabled>Start meten</button>
   </form>
+  <p id="verdict" role="status"></p>
   <dl id="figures">
     <div><dt>Laagste SWR</dt><dd id="f-swr">–</dd></div>
     <div><dt>Bij frequentie</dt><dd id="f-hz">–</dd></div>
     <div><dt>Weerstand R</dt><dd id="f-r">–</dd></div>
     <div><dt>Reactantie X</dt><dd id="f-x">–</dd></div>
-    <div><dt>SWR 2 of lager</dt><dd id="f-bw">–</dd></div>
+    <div><dt id="l-bw">SWR 2 of lager</dt><dd id="f-bw">–</dd></div>
   </dl>
   <figure>
     <figcaption>SWR per frequentie in MHz, 50 Ω <span id="progress"></span></figcaption>
+    <p id="legend" hidden><span class="key now"></span>Nu <span class="key ref"></span><span id="l-ref"></span></p>
     <div id="plot"><svg id="chart" role="img" aria-label="SWR per frequentie" tabindex="0"></svg><div id="tip" hidden></div></div>
   </figure>
+  <div id="compare">
+    <button id="hold" type="button" disabled>Vasthouden als “voor”</button>
+    <button id="open" type="button">S1P openen als “voor”</button>
+    <button id="drop" type="button" hidden>“Voor” weghalen</button>
+    <input id="file" type="file" accept=".s1p,.S1P" hidden>
+  </div>
   <form id="save">
-    <label>Naam <input id="name" maxlength="40" placeholder="Bijvoorbeeld dipool 20 m" autocomplete="off"></label>
+    <label>Naam van de meting <input id="name" maxlength="40" placeholder="Bijvoorbeeld na inkorten" autocomplete="off"></label>
     <button id="save-s1p" type="submit" disabled>Opslaan als S1P</button>
     <button id="save-csv" type="button" disabled>Opslaan als CSV</button>
     <span id="saved" role="status"></span>
   </form>
-  <details><summary>Meetwaarden als tabel</summary><div class="scroll"><table><thead><tr><th>MHz</th><th>SWR</th><th>R (Ω)</th><th>X (Ω)</th><th>Return loss (dB)</th></tr></thead><tbody id="rows"></tbody></table></div></details>
-  <p class="hint">De app gebruikt de kalibratie die nu in de LiteVNA staat. Kies dus eerst op het toestel de set die bij je kabel hoort. Buiten het gekalibreerde bereik zijn de waarden niet gekalibreerd; de app kan dat niet zien.</p>
+  <details><summary>Meetwaarden als tabel</summary><div class="scroll"><table><thead><tr><th>MHz</th><th>SWR</th><th>SWR voor</th><th>R (Ω)</th><th>X (Ω)</th><th>Return loss (dB)</th></tr></thead><tbody id="rows"></tbody></table></div></details>
+  <p class="hint">Versie 1.0. De app gebruikt de kalibratie die nu in de LiteVNA staat. Kies dus eerst op het toestel de set die bij je kabel hoort. Buiten het gekalibreerde bereik zijn de waarden niet gekalibreerd; de app kan dat niet zien.</p>
 </main>
 <script type="module" src="app.js"></script>
 </body>
