@@ -27,7 +27,9 @@ export function demoPort() {
         const hz = reg[0] + idx * reg[0x10], mid = reg[0] + reg[0x10] * (reg[0x20] - 1) * .46;
         const r = 62, x = 45 * (hz / mid - mid / hz) * 26, n = (r + 50) ** 2 + x * x, v = new DataView(new ArrayBuffer(32));
         v.setInt32(0, 1 << 24, true);
-        v.setInt32(8, ((r - 50) * (r + 50) + x * x) / n * 2 ** 24, true); v.setInt32(12, 100 * x / n * 2 ** 24, true);
+        const two = demoPort.dut?.(hz);                         // a filter or a cable, from the Filters tab
+        if (two) [two.re, two.im, two.tre, two.tim].forEach((q, k) => v.setInt32(8 + 4 * k, q * 2 ** 24, true));
+        else { v.setInt32(8, ((r - 50) * (r + 50) + x * x) / n * 2 ** 24, true); v.setInt32(12, 100 * x / n * 2 ** 24, true); }
         v.setUint16(24, idx, true); idx++;
         send(new Uint8Array(v.buffer));
       }
@@ -36,4 +38,4 @@ export function demoPort() {
   }
   return { demo: true, async open() {}, async close() {}, readable: new ReadableStream({ start(c) { out = c; } }), writable: new WritableStream({ write(b) { q.push(...b); eat(); } }) };
 }
-demoPort.delay = 12;
+demoPort.delay = 12; demoPort.dut = null;

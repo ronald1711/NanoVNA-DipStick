@@ -16,7 +16,11 @@
 </header>
 <p id="demo" class="note" hidden>Demo: dit zijn verzonnen waarden, geen echte meting.</p>
 <p id="error" class="note bad" role="alert" hidden></p>
-<main>
+<nav role="tablist" aria-label="Wat wil je meten?">
+  <button id="tab-antenna" role="tab" aria-selected="true" aria-controls="antenna">Antenne</button>
+  <button id="tab-filters" role="tab" aria-selected="false" aria-controls="filters" tabindex="-1">Filters</button>
+</nav>
+<main id="antenna" role="tabpanel" aria-labelledby="tab-antenna">
   <form id="profiles">
     <label>Antenneprofiel <select id="profile"></select></label>
     <label>Naam <input id="p-name" maxlength="40" placeholder="Bijvoorbeeld dipool 20 m" autocomplete="off"></label>
@@ -34,8 +38,8 @@
     <label>Schaal tot <select id="scale"><option>2</option><option>3</option><option selected>5</option><option>10</option></select></label>
     <button id="go" class="main" disabled>Start meten</button>
   </form>
-  <p id="verdict" role="status"></p>
-  <dl id="figures">
+  <p id="verdict" class="verdict" role="status"></p>
+  <dl class="figures">
     <div><dt>Laagste SWR</dt><dd id="f-swr">–</dd></div>
     <div><dt>Bij frequentie</dt><dd id="f-hz">–</dd></div>
     <div><dt>Weerstand R</dt><dd id="f-r">–</dd></div>
@@ -43,9 +47,9 @@
     <div><dt id="l-bw">SWR 2 of lager</dt><dd id="f-bw">–</dd></div>
   </dl>
   <figure>
-    <figcaption>SWR per frequentie in MHz, 50 Ω <span id="progress"></span></figcaption>
-    <p id="legend" hidden><span class="key now"></span>Nu <span class="key ref"></span><span id="l-ref"></span></p>
-    <div id="plot"><svg id="chart" role="img" aria-label="SWR per frequentie" tabindex="0"></svg><div id="tip" hidden></div></div>
+    <figcaption>SWR per frequentie in MHz, 50 Ω <span id="progress" class="progress"></span></figcaption>
+    <p id="legend" class="legend" hidden><span class="key now"></span>Nu <span class="key ref"></span><span id="l-ref"></span></p>
+    <div id="plot" class="plot"><svg id="chart" class="chart" role="img" aria-label="SWR per frequentie" tabindex="0"></svg><div id="tip" class="tip" hidden></div></div>
   </figure>
   <div id="compare">
     <button id="hold" type="button" disabled>Vasthouden als “voor”</button>
@@ -53,15 +57,61 @@
     <button id="drop" type="button" hidden>“Voor” weghalen</button>
     <input id="file" type="file" accept=".s1p,.S1P" hidden>
   </div>
-  <form id="save">
+  <form id="save" class="save">
     <label>Naam van de meting <input id="name" maxlength="40" placeholder="Bijvoorbeeld na inkorten" autocomplete="off"></label>
     <button id="save-s1p" type="submit" disabled>Opslaan als S1P</button>
     <button id="save-csv" type="button" disabled>Opslaan als CSV</button>
-    <span id="saved" role="status"></span>
+    <span id="saved" class="saved" role="status"></span>
   </form>
   <details><summary>Meetwaarden als tabel</summary><div class="scroll"><table><thead><tr><th>MHz</th><th>SWR</th><th>SWR voor</th><th>R (Ω)</th><th>X (Ω)</th><th>Return loss (dB)</th></tr></thead><tbody id="rows"></tbody></table></div></details>
-  <p class="hint">Versie 1.0. De app gebruikt de kalibratie die nu in de LiteVNA staat. Kies dus eerst op het toestel de set die bij je kabel hoort. Buiten het gekalibreerde bereik zijn de waarden niet gekalibreerd; de app kan dat niet zien.</p>
+  <p class="hint">De app gebruikt de kalibratie die nu in de LiteVNA staat. Kies dus eerst op het toestel de set die bij je kabel hoort. Buiten het gekalibreerde bereik zijn de waarden niet gekalibreerd; de app kan dat niet zien.</p>
 </main>
-<script type="module" src="app.js"></script>
+<main id="filters" role="tabpanel" aria-labelledby="tab-filters" hidden>
+  <h2>1. Ontwerp: laagdoorlaatfilter, 50 Ω</h2>
+  <form id="x-design">
+    <label>Band <select id="x-band"></select></label>
+    <label>Aantal onderdelen <select id="x-order"><option value="5">5 (eenvoudig)</option><option value="7" selected>7 (sterker)</option></select></label>
+    <label>Condensatoren <select id="x-series"><option value="E12">E12 (gangbaar)</option><option value="E24">E24 (meer waarden)</option></select></label>
+    <label>Ringkern <select id="x-core"></select></label>
+    <button id="x-reset" type="button" hidden>Terug naar het voorstel</button>
+  </form>
+  <div class="scroll"><svg id="x-scheme" role="img" viewBox="0 0 720 170"></svg></div>
+  <div class="scroll all"><table><thead><tr><th>Onderdeel</th><th>Waarde</th><th>Spoel</th><th>Draad</th></tr></thead><tbody id="x-parts"></tbody></table></div>
+  <p id="x-note" class="hint"></p>
+  <h2>2. Meten</h2>
+  <form id="x-run">
+    <label>Nauwkeurigheid <select id="x-avg"><option value="1">Snel</option><option value="4">4× gemiddeld</option><option value="10">10× gemiddeld</option></select></label>
+    <label>Punten <select id="x-points"><option>101</option><option selected>201</option><option>401</option></select></label>
+    <label>Verlies hoogstens (dB) <input id="x-loss" inputmode="decimal" autocomplete="off" size="5" value="1"></label>
+    <label>Onderdrukking minstens (dB) <input id="x-supp" inputmode="decimal" autocomplete="off" size="5" value="40"></label>
+    <label>Schaal tot <select id="x-scale"><option value="5">−5 dB</option><option value="40">−40 dB</option><option value="80" selected>−80 dB</option><option value="100">−100 dB</option></select></label>
+    <button id="x-thru" type="button" disabled>Nul zetten met THRU</button>
+    <button id="x-go" class="main" disabled>Start meten</button>
+  </form>
+  <p id="x-null" class="note" role="status"></p>
+  <p id="x-verdict" class="verdict" role="status"></p>
+  <p id="x-hint" class="hint"></p>
+  <dl class="figures">
+    <div><dt>Verlies in de band</dt><dd id="x-f-loss">–</dd></div>
+    <div><dt id="x-l-h2">2e harmonische</dt><dd id="x-f-h2">–</dd></div>
+    <div><dt id="x-l-h3">3e harmonische</dt><dd id="x-f-h3">–</dd></div>
+    <div><dt>Bandbreedte tot −3 dB</dt><dd id="x-f-edge">–</dd></div>
+    <div><dt>Hoogste SWR in de band</dt><dd id="x-f-swr">–</dd></div>
+  </dl>
+  <figure>
+    <figcaption>Doorlaat S21 in dB, per frequentie in MHz <span id="x-progress" class="progress"></span></figcaption>
+    <p class="legend"><span class="key now"></span>Gemeten <span class="key ref"></span>Ontwerp</p>
+    <div id="x-plot" class="plot"><svg id="x-chart" class="chart" role="img" aria-label="Doorlaat per frequentie, gemeten en ontwerp" tabindex="0"></svg><div id="x-tip" class="tip" hidden></div></div>
+  </figure>
+  <form id="x-save" class="save">
+    <label>Naam van het filter <input id="x-name" maxlength="40" placeholder="Bijvoorbeeld filter 20 m" autocomplete="off"></label>
+    <button id="x-s2p" type="submit" disabled>Opslaan als S2P</button>
+    <span id="x-saved" class="saved" role="status"></span>
+  </form>
+  <details id="x-details"><summary>Waarden als tabel</summary><div class="scroll"><table><thead><tr><th>MHz</th><th>Gemeten (dB)</th><th>Ontwerp (dB)</th><th>SWR gemeten</th></tr></thead><tbody id="x-rows"></tbody></table></div></details>
+  <p class="hint">Sluit nooit een zender aan op de LiteVNA. Haal het filter eerst los van de zender.</p>
+</main>
+<footer class="hint">Versie 1.1</footer>
+<script type="module" src="filters.js"></script>
 </body>
 </html>

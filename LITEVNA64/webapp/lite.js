@@ -69,22 +69,23 @@ export class LiteVNA {
       return s.slice(0, s.indexOf('ch> ')).trim();
     });
   }
-  // One sweep. onPart(points so far) while it runs; stopped() true ends it early and gives null.
-  sweep(from, to, n, onPart = () => {}, stopped = () => false) {
+  // One sweep: S11 in re, im and S21 in tre, tim. onPart(points so far) while it runs; stopped() true ends it
+  // early and gives null. avg: readings per point, 1 to 10.
+  sweep(from, to, n, onPart = () => {}, stopped = () => false, avg = 1) {
     return this.link.run(async () => {
       const step = Math.floor((to - from) / (n - 1)), points = [];
       if (!(from >= 50000 && to <= 6300000000 && step >= 1)) throw new Error('bereik klopt niet');
       this.link.buf.length = 0;
-      await this.link.write([0x23, 0x00, ...u64(from), 0x23, 0x10, ...u64(step), 0x21, 0x20, ...u16(n), 0x21, 0x22, 1, 0, 0x20, 0x40, 1, 0x20, 0x30, 0]);
+      await this.link.write([0x23, 0x00, ...u64(from), 0x23, 0x10, ...u64(step), 0x21, 0x20, ...u16(n), 0x21, 0x22, 1, 0, 0x20, 0x40, avg, 0x20, 0x30, 0]);
       while (points.length < n) {
         if (stopped()) return null;
         const k = Math.min(10, n - points.length);
         await this.link.write([0x18, 0x30, k]);
-        const d = new DataView((await this.link.read(k * 32, 2000 + k * 200)).buffer);
+        const d = new DataView((await this.link.read(k * 32, 2000 + k * 200 * avg)).buffer);
         for (let i = 0; i < k; i++) {
           const o = i * 32, w = d.getInt32(o, true);
           if (d.getUint16(o + 24, true) !== points.length || w <= 0) throw new Error('meetgegevens kloppen niet');
-          points.push({ hz: from + points.length * step, re: d.getInt32(o + 8, true) / w, im: d.getInt32(o + 12, true) / w });
+          points.push({ hz: from + points.length * step, re: d.getInt32(o + 8, true) / w, im: d.getInt32(o + 12, true) / w, tre: d.getInt32(o + 16, true) / w, tim: d.getInt32(o + 20, true) / w });
         }
         onPart(points);
       }
@@ -127,7 +128,7 @@ export const best = pts => pts.reduce((a, b) => Math.hypot(b.re, b.im) < Math.hy
 
 const two = n => String(n).padStart(2, '0');
 export const stamp = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
-const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '?').trim();
+export const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '?').trim();
 export const fileName = (name, d, ext) => `${plain(name).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'meting'}_${stamp(d).replace(' ', '_').replace(/:/g, '')}.${ext}`;
 export function s1p(sw, name, demo) {
   return ['! DipStick LiteVNA 64, over USB', ...(demo ? ['! DEMO: simulated, not a measurement'] : []), ...(plain(name) ? ['! Name: ' + plain(name)] : []),

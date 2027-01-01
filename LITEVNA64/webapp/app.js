@@ -1,14 +1,16 @@
 import { Link, LiteVNA, values, best, at, worst, s1p, readS1p, csv, fileName, stamp } from './lite.js';
-const $ = id => document.getElementById(id), DEMO = new URLSearchParams(location.search).has('demo');
+export const $ = id => document.getElementById(id); export const DEMO = new URLSearchParams(location.search).has('demo');
 // Amateur bands, IARU region 1
-const BANDS = [['HF, 3–30 MHz', 3, 30], ['160 m', 1.81, 2], ['80 m', 3.5, 3.8], ['40 m', 7, 7.2], ['30 m', 10.1, 10.15], ['20 m', 14, 14.35], ['17 m', 18.068, 18.168],
+export const BANDS = [['HF, 3–30 MHz', 3, 30], ['160 m', 1.81, 2], ['80 m', 3.5, 3.8], ['40 m', 7, 7.2], ['30 m', 10.1, 10.15], ['20 m', 14, 14.35], ['17 m', 18.068, 18.168],
   ['15 m', 21, 21.45], ['12 m', 24.89, 24.99], ['10 m', 28, 29.7], ['6 m', 50, 52], ['2 m', 144, 146], ['70 cm', 430, 440]];
+// For the Filters tab: the same unit, one tab measuring at a time
+export const shared = { vna: () => vna, lost: () => link?.closed, drop: t => disconnect(t), busy: () => busy || active, halt: () => { running = false; }, changed: () => {}, stop: () => {} };
 let port, link, vna, busy = false, active = false, running = false, last = null, shown = [], view = null, mark = null, ref = null, limit = 2;
-const nl = (v, n) => Number.isFinite(v) ? v.toLocaleString('nl-NL', { minimumFractionDigits: n, maximumFractionDigits: n }) : '∞';
+export const nl = (v, n) => Number.isFinite(v) ? v.toLocaleString('nl-NL', { minimumFractionDigits: n, maximumFractionDigits: n }) : '∞';
 const short = v => v.toLocaleString('nl-NL', { maximumFractionDigits: 2 });
-const mhz = hz => nl(hz / 1e6, 3), swrText = v => v > 99 ? '> 99' : nl(v, 2);
+export const mhz = hz => nl(hz / 1e6, 3); export const swrText = v => v > 99 ? '> 99' : nl(v, 2);
 const say = t => { $('status').textContent = t; };
-const fail = e => { $('error').textContent = e ? 'Fout: ' + (e.message || e) : ''; $('error').hidden = !e; };
+export const fail = e => { $('error').textContent = e ? 'Fout: ' + (e.message || e) : ''; $('error').hidden = !e; };
 
 BANDS.forEach((b, i) => $('band').add(new Option(b[0], i))); $('band').add(new Option('Eigen bereik', ''));
 function pickBand() {
@@ -28,7 +30,8 @@ const NS = 'http://www.w3.org/2000/svg';
 function el(tag, at, text) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (text != null) e.textContent = text; $('chart').append(e); return e; }
 let geo = null;
 function draw() {
-  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight, top = +$('scale').value, L = 44, R = W - 12, T = 24, B = H - 30;
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+  const top = +$('scale').value, L = 44, R = W - 12, T = 24, B = H - 30;
   svg.replaceChildren(); svg.setAttribute('viewBox', `0 0 ${W} ${H}`); geo = null;
   let v = view; if (!v) { try { v = readRange(); } catch { return; } }
   const X = hz => L + (hz - v.from) / (v.to - v.from) * (R - L), Y = s => B - (Math.min(s, top * 1.2) - 1) / (top - 1) * (B - T);
@@ -85,7 +88,7 @@ function table() {
 }
 function buttons() {
   $('connect').textContent = vna ? 'Verbreken' : 'Verbinden'; $('connect').disabled = busy; $('go').disabled = !vna;
-  $('go').textContent = running ? 'Stop' : 'Start meten'; $('save-s1p').disabled = $('save-csv').disabled = $('hold').disabled = !last;
+  $('go').textContent = running ? 'Stop' : 'Start meten'; $('save-s1p').disabled = $('save-csv').disabled = $('hold').disabled = !last; shared.changed();
 }
 
 async function connect(p) {
@@ -102,7 +105,7 @@ async function connect(p) {
   busy = false; buttons(); draw();
 }
 async function disconnect(text = 'Niet verbonden') {
-  running = false; const l = link, q = port; vna = link = port = null;
+  running = false; shared.stop(); const l = link, q = port; vna = link = port = null;
   if (l) await l.stop(); try { await q?.close(); } catch {}
   say(text); $('progress').textContent = ''; buttons(); draw();
 }
@@ -123,12 +126,15 @@ async function measure() {
 let changed = false;
 function rangeChanged() { if (running) { try { readRange(); fail(); changed = true; } catch (e) { fail(e); } } else { view = null; mark = null; draw(); } }
 
+export function download(text, file) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = file; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
 function save(ext) {
   if (!last) return;
-  const name = $('name').value, text = ext === 's1p' ? s1p(last, name, DEMO) : csv(last), a = document.createElement('a');
+  const name = $('name').value, text = ext === 's1p' ? s1p(last, name, DEMO) : csv(last);
   const file = (DEMO ? 'DEMO-' : '') + fileName(name, last.when, ext);
-  a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = file; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000); $('saved').textContent = 'Opgeslagen in Downloads: ' + file;
+  download(text, file); $('saved').textContent = 'Opgeslagen in Downloads: ' + file;
 }
 
 // "Before": a sweep held here, or an S1P file
@@ -175,7 +181,7 @@ function readLimit() {
 $('limit').onchange = readLimit;
 
 $('connect').onclick = async () => {
-  if (vna) { busy = true; running = false; buttons(); try { await vna.release(); } catch {} await disconnect(); busy = false; buttons(); return; }
+  if (vna) { busy = true; running = false; shared.stop(); buttons(); try { await vna.release(); } catch {} await disconnect(); busy = false; buttons(); return; }
   if (DEMO) return connect((await import('./demo.js')).demoPort());
   try { connect(await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x04B4, usbProductId: 0x0008 }] })); }
   catch (e) { if (e.name !== 'NotFoundError') fail(e); }          // NotFoundError: the list was closed
