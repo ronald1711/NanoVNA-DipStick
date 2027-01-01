@@ -16,7 +16,7 @@ AETHER="$COMMON -ffreestanding -fno-builtin -Werror -DGIT_VERSION=\"dipstick\""
 # DipStick 2.0's features: Custom range, the PORT 2 screens with the THRU step and the choke jig, the
 # resonance marks, Tune Mode outside a calibration, and no advice from a dip that is no match (#324).
 # Given to every DipStick file, because they change structures dt_screens.c shares with dipstick.c.
-FEATURES="-DDT_CUSTOM_RANGE -DDT_S21 -DDT_CHOKE_JIG -DDT_RES_MARK -DDT_TUNE_UNCAL -DDT_ADVICE_GATE"
+FEATURES="-DDT_CUSTOM_RANGE -DDT_S21 -DDT_CHOKE_JIG -DDT_RES_MARK -DDT_TUNE_UNCAL -DDT_ADVICE_GATE -DDT_DIP_STEADY"
 # DipStick's files: as the NanoVNA-F V2 port builds them
 DT="$COMMON -fno-strict-aliasing -Wno-unused-parameter -Wno-unused-function -Wno-unused-variable -std=gnu11 \
     -DDT_V2 -DDT_LITEVNA -DDT_FREQ64 -DDT_HOST_PORT_ARROW $FEATURES -DDT_BUILD=\"$VERSION\" -I. -I.. -I../vna_modules"
