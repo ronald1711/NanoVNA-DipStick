@@ -59,6 +59,7 @@ enum { V_MENU, V_CHECK, V_MULTI, V_GROUPS, V_BANDS, V_CAL_SETUP, V_CAL_STEP, V_C
        V_FILTER, V_CHOKE      // Filter Check and Choke Check on PORT 2 (only with DT_S21)
 #ifdef DT_CAL_SETS
        , V_SETS               // Settings > Cal sets: calibration sets on the SD card (LiteVNA 64)
+       , V_SETNAME            // ... > RENAME: type the picked set's name
 #endif
 };
 
@@ -105,7 +106,7 @@ enum { A_SMITH, A_RX, A_COAXT, A_COUNT };   // the SWR Chart is on the main menu
                                   // 4" V2_2, which builds the 2.0 features (NANOVNA_V2/Makefile DT_FEATURES)
 #endif
 #define DT_FV2_VERSION "V0.17"    // the NanoVNA-F V2 port's own version (the same number is in NANOVNA_F_V2/Makefile)
-#define DT_LITEVNA_VERSION "V2.1-test4-sd4"  // the LiteVNA 64 port's own version (the same number is in LITEVNA64/compile.sh)
+#define DT_LITEVNA_VERSION "V2.1-test4-sd5"  // the LiteVNA 64 port's own version (the same number is in LITEVNA64/compile.sh)
 #if defined(DT_FV2)
 #if defined(DT_DEEPVNA)           // DeepVNA 101: its own version number (the same number is in NANOVNA_F_V2/Makefile)
 #undef DT_FV2_VERSION
@@ -276,6 +277,9 @@ static struct {
   uint8_t set_state[DT_SET_ROWS];      // Cal sets: DT_SET_EMPTY, _SAVED, _IN_USE (the same as the unit) or _BAD (a file that cannot be used)
   uint8_t set_have[DT_SET_ROWS];       // the ranges in it, one bit per slot
   uint8_t set_thru[DT_SET_ROWS];       // ... and those with the THRU step
+  uint16_t set_no[DT_SETS];            // the SAVE that made it: a higher number is a later one; 0 not known
+  char nm[17];                         // RENAME: the name typed so far
+  uint8_t nm_key, nm_shift;            // ... the jog's key, and shift
   uint8_t set_last;                    // the set saved or loaded last, plus 1: named first when two sets are the same
   uint8_t set_arm;                     // 1 SAVE pressed once, 2 LOAD pressed once: press again
   uint8_t set_arm_row;                 // ... on this row: a question does not follow a tap to another row
@@ -1178,13 +1182,17 @@ static void dt_build_model(void) {
 #ifdef DT_CAL_SETS
   case V_SETS: {
     static const char *const state[] = {"empty", "saved", "in use", "damaged"};
-    static char what[140];
+    static char what[140], val[DT_SETS][16];
     M.screen = DT_SCR_LIST; M.title = "CAL SETS";
     if (U.set_arm_row != U.sel) { U.set_arm = 0; U.set_msg = NULL; }   // a tap on another row drops the question and the result
     for (int i = 0; i < DT_SET_ROWS; i++) {
       uint8_t st = U.set_state[i];
       M.items[i].label = i == DT_SET_OLD ? "Old backup" : dt_set_names[i];
       M.items[i].value = U.set_card ? state[st] : "no card";
+      if (U.set_card && i < DT_SETS && U.set_no[i] && (st == DT_SET_SAVED || st == DT_SET_IN_USE)) {
+        strcpy(val[i], state[st]); strcat(val[i], " #"); dt_fmt_uint(val[i] + strlen(val[i]), U.set_no[i]);
+        M.items[i].value = val[i];
+      }
       M.items[i].value_good = U.set_card && st == DT_SET_IN_USE;
       M.items[i].value_warn = U.set_card && st == DT_SET_BAD;
     }
@@ -1198,10 +1206,16 @@ static void dt_build_model(void) {
     else if (U.set_state[U.sel] == DT_SET_BAD) M.note = "A file in this set is damaged or from another unit. It will not be loaded.";
     else if (U.set_have[U.sel]) { dt_set_contents(what, U.sel); M.note = what; }
     else if (U.sel == DT_SET_OLD) M.note = "No earlier backup on this card.";
-    else                     M.note = "SAVE keeps the unit's calibrations here. Names: SETS.TXT in the card's DIPSTICK folder.";
-    dt_set_keys("BACK", U.set_arm == 1 ? "CONFIRM" : "SAVE", U.set_arm == 2 ? "CONFIRM" : "LOAD", NULL);
+    else                     M.note = "SAVE keeps the unit's calibrations here. RENAME gives this place a name of your own.";
+    dt_set_keys("BACK", "RENAME", U.set_arm == 1 ? "CONFIRM" : "SAVE", U.set_arm == 2 ? "CONFIRM" : "LOAD");
     break;
   }
+  case V_SETNAME:
+    M.screen = DT_SCR_NAME; M.title = "SET NAME";
+    M.kp_text = U.nm; M.kp_err = U.kp_err;
+    M.nm_key = U.nm_key; M.nm_shift = U.nm_shift;
+    dt_set_keys("BACK", "CLEAR", "SAVE", NULL);
+    break;
 #endif
   case V_ABOUT:
     M.screen = DT_SCR_ABOUT; M.title = "ABOUT";
@@ -2776,6 +2790,7 @@ static void dt_back(void) {
     case V_SETTINGS:  dt_go(V_MENU, M_SETTINGS); break;
 #ifdef DT_CAL_SETS
     case V_SETS:      dt_go(V_SETTINGS, S_SETS); break;
+    case V_SETNAME:   dt_go(V_SETS, U.set_arm_row); break;
 #endif
     case V_ABOUT:     dt_go(V_SETTINGS, S_ABOUT); break;
     case V_SAVED:     dt_go(V_MENU, M_SAVED); break;
@@ -3020,6 +3035,8 @@ static void dt_sd_result(int n, const char *what) {
 #ifndef DT_SET_DEFAULTS        // names until the card has its own DIPSTICK/SETS.TXT
 #define DT_SET_DEFAULTS "Direct op poort", "Kabel A", "Kabel B"
 #endif
+#define DT_SETS_TXT_MAX 4096   // a longer SETS.TXT is read up to here, and not changed by RENAME
+_Static_assert(sizeof spi_buffer >= DT_SETS_TXT_MAX + sizeof(FATFS) + sizeof(FIL), "SETS.TXT fits beside the card's buffers");
 #define DT_SET_NAME_W 180      // a name this wide leaves room for the longest result beside it
 enum { DT_FILE_NONE, DT_FILE_GOOD, DT_FILE_BAD };
 _Static_assert(SAVEAREA_MAX == 6, "dt_set_contents names six slots");
@@ -3052,12 +3069,14 @@ static void dt_set_default(char *n, int s) {
 // keeps its default. The screen has plain ASCII only: another character reads as one '?'.
 static void dt_sets_names(void) {
   for (int s = 0; s < DT_SETS; s++) dt_set_default(dt_set_names[s], s);
-  if (f_open(fs_file, "DIPSTICK/SETS.TXT", FA_READ) != FR_OK) return;
+  FRESULT o = f_open(fs_file, "DIPSTICK/SETS.TXT", FA_READ);
+  if (o == FR_NO_FILE) o = f_open(fs_file, "DIPSTICK/SETS.NEW", FA_READ);   // switched off while a name was being saved
+  if (o != FR_OK) return;
   uint8_t b[64];
   char n[17];
   UINT r = 0;
   int set = -1, len = 0, at = 0;                   // at: 0 before the digit, 1 before the '=', 2 in the name, 3 skip this line
-  for (int left = 4096 / (int)sizeof b; left >= 0; left--) {
+  for (int left = DT_SETS_TXT_MAX / (int)sizeof b; left >= 0; left--) {
     bool end = left == 0 || f_read(fs_file, b, sizeof b, &r) != FR_OK || r == 0;
     if (end) { b[0] = '\n'; r = 1; }               // the last line may have no line end
     for (UINT i = 0; i < r; i++) {
@@ -3093,6 +3112,7 @@ static void dt_sets_names_make(void) {
   char l[24];
   UINT w = 0;
   bool ok = true;
+  f_rename("DIPSTICK/SETS.NEW", "DIPSTICK/SETS.TXT");      // does nothing when the second one is there
   if (f_open(fs_file, "DIPSTICK/SETS.TXT", FA_CREATE_NEW | FA_WRITE) != FR_OK) return;
   for (int s = 0; s < DT_SETS && ok; s++) {
     l[0] = (char)('1' + s); l[1] = '=';
@@ -3102,6 +3122,71 @@ static void dt_sets_names_make(void) {
   }
   ok = f_close(fs_file) == FR_OK && ok;
   if (!ok) f_unlink("DIPSTICK/SETS.TXT");
+}
+
+// Does this line of SETS.TXT (b to e) name set s? As dt_sets_names() reads it
+static bool dt_set_line(const char *b, const char *e, int s) {
+  while (b < e && (*b == ' ' || *b == '\t' || (uint8_t)*b >= 0x80)) b++;
+  if (b == e || *b++ != '1' + s) return false;
+  while (b < e && (*b == ' ' || *b == '\t')) b++;
+  return b < e && *b == '=';
+}
+
+// A new name for set s in SETS.TXT. Every other line stays as it is, comments too. The new file is whole on
+// the card before the old one goes. True if it worked
+static bool dt_set_rename(int s, const char *name) {
+  char *t = (char *)spi_buffer, l[24];             // the card's own buffers are at the other end of it
+  UINT n = 0, w = 0;
+  if (f_mount(fs_volume, "", 1) != FR_OK) return false;
+  f_mkdir("DIPSTICK");
+  dt_sets_names_make();
+  if (f_open(fs_file, "DIPSTICK/SETS.TXT", FA_READ) != FR_OK) return false;
+  bool ok = f_size(fs_file) <= DT_SETS_TXT_MAX && f_read(fs_file, t, DT_SETS_TXT_MAX, &n) == FR_OK && n == f_size(fs_file);
+  f_close(fs_file);
+  if (!ok || f_open(fs_file, "DIPSTICK/SETS.NEW", FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return false;
+  l[0] = (char)('1' + s); l[1] = '='; strcpy(l + 2, name); strcat(l, "\r\n");
+  bool done = false;
+  const char *end = t + n;
+  for (const char *b = t; ok && b < end; ) {
+    const char *e = b;
+    while (e < end && *e != '\r' && *e != '\n') e++;
+    const char *next = e;
+    while (next < end && (*next == '\r' || *next == '\n')) next++;
+    if (!dt_set_line(b, e, s)) {
+      ok = f_write(fs_file, b, (UINT)(next - b), &w) == FR_OK && w == (UINT)(next - b);
+      if (ok && next == end && next == e) ok = f_write(fs_file, "\r\n", 2, &w) == FR_OK && w == 2;   // the last line had no end
+    } else if (!done) { ok = f_write(fs_file, l, strlen(l), &w) == FR_OK && w == strlen(l); done = true; }
+    b = next;
+  }
+  if (ok && !done) ok = f_write(fs_file, l, strlen(l), &w) == FR_OK && w == strlen(l);
+  ok = ok && f_size(fs_file) <= DT_SETS_TXT_MAX;
+  ok = f_close(fs_file) == FR_OK && ok;
+  if (!ok) { f_unlink("DIPSTICK/SETS.NEW"); return false; }
+  return f_unlink("DIPSTICK/SETS.TXT") == FR_OK && f_rename("DIPSTICK/SETS.NEW", "DIPSTICK/SETS.TXT") == FR_OK;
+}
+
+// DIPSTICK/SET1/NO.TXT: which SAVE made the set (1, 2, 3 ... over all sets of the card). There is no clock
+static void dt_set_no_path(char *n, int s) { strcpy(n, "DIPSTICK/SET1/NO.TXT"); n[12] = (char)('1' + s); }
+static uint16_t dt_set_no_read(int s) {
+  char n[24], b[8];
+  UINT r = 0;
+  uint32_t v = 0;
+  dt_set_no_path(n, s);
+  if (f_open(fs_file, n, FA_READ) != FR_OK) return 0;
+  if (f_read(fs_file, b, sizeof b, &r) != FR_OK) r = 0;
+  f_close(fs_file);
+  for (UINT i = 0; i < r && b[i] >= '0' && b[i] <= '9'; i++) v = v * 10 + (uint32_t)(b[i] - '0');
+  return v <= 9999 ? (uint16_t)v : 0;
+}
+static void dt_set_no_write(int s, uint32_t v) {
+  char n[24], b[12];
+  UINT w = 0;
+  dt_set_no_path(n, s);
+  if (v > 9999 || f_open(fs_file, n, FA_CREATE_ALWAYS | FA_WRITE) != FR_OK) return;
+  strcpy(dt_fmt_uint(b, v), "\r\n");
+  bool ok = f_write(fs_file, b, strlen(b), &w) == FR_OK && w == strlen(b);
+  ok = f_close(fs_file) == FR_OK && ok;
+  if (!ok) f_unlink(n);                            // no number rather than a wrong one
 }
 
 // The unit's calibration in a slot, or NULL
@@ -3137,6 +3222,7 @@ static void dt_sets_scan(void) {
   memset(U.set_state, 0, sizeof U.set_state);
   memset(U.set_have, 0, sizeof U.set_have);
   memset(U.set_thru, 0, sizeof U.set_thru);
+  memset(U.set_no, 0, sizeof U.set_no);
   U.set_card = f_mount(fs_volume, "", 1) == FR_OK;
   if (!U.set_card) { for (int s = 0; s < DT_SETS; s++) if (!dt_set_names[s][0]) dt_set_default(dt_set_names[s], s); return; }
   dt_sets_names();
@@ -3156,16 +3242,22 @@ static void dt_sets_scan(void) {
       if ((f == DT_FILE_GOOD) != (p != NULL) || (p && sum != p->checksum)) same = false;
     }
     U.set_state[s] = bad ? DT_SET_BAD : !U.set_have[s] ? DT_SET_EMPTY : same ? DT_SET_IN_USE : DT_SET_SAVED;
+    if (s < DT_SETS && U.set_have[s]) U.set_no[s] = dt_set_no_read(s);
   }
 }
 
 // The name of the set that is the same as the unit's calibrations now, or NULL (for the files of a measurement)
 static const char *dt_sets_current(void) {
+  static char b[32];                               // "My cable, save #7"
   dt_sets_scan();
-  int l = U.set_last - 1;
-  if (l >= 0 && U.set_state[l] == DT_SET_IN_USE) return l == DT_SET_OLD ? "Old backup" : dt_set_names[l];
-  for (int s = 0; s < DT_SET_ROWS; s++) if (U.set_state[s] == DT_SET_IN_USE) return s == DT_SET_OLD ? "Old backup" : dt_set_names[s];
-  return NULL;
+  int s = U.set_last - 1;
+  if (s < 0 || U.set_state[s] != DT_SET_IN_USE)
+    for (s = 0; s < DT_SET_ROWS && U.set_state[s] != DT_SET_IN_USE; s++) ;
+  if (s == DT_SET_ROWS) return NULL;
+  if (s == DT_SET_OLD) return "Old backup";
+  strcpy(b, dt_set_names[s]);
+  if (U.set_no[s]) { strcat(b, ", save #"); dt_fmt_uint(b + strlen(b), U.set_no[s]); }
+  return b;
 }
 
 // One slot into a file, read back and compared
@@ -3193,6 +3285,8 @@ static int dt_sets_save(int s) {
   if (f_mount(fs_volume, "", 1) != FR_OK) return -1;
   for (int id = 0; id < SAVEAREA_MAX; id++) n += dt_set_unit(id) != NULL;
   if (!n) return 0;
+  uint32_t no = 0;
+  for (int i = 0; i < DT_SETS; i++) { uint32_t v = dt_set_no_read(i); if (v > no) no = v; }
   f_mkdir("DIPSTICK");                             // fine if they are already there
   strcpy(name, "DIPSTICK/SET1"); name[12] = (char)('1' + s);
   f_mkdir(name);
@@ -3204,6 +3298,8 @@ static int dt_sets_save(int s) {
     for (int id = 0; id < SAVEAREA_MAX; id++) { dt_set_path(name, s, id, "NEW"); f_unlink(name); }
     return -2;
   }
+  dt_set_no_path(name, s);
+  { FRESULT r = f_unlink(name); ok = r == FR_OK || r == FR_NO_FILE; }   // the old number does not go with new files
   // First all old files away, then the new ones in place: switched off halfway, the set misses a range, but never mixes two
   for (int id = 0; id < SAVEAREA_MAX && ok; id++) {
     dt_set_path(name, s, id, "CAL");
@@ -3215,7 +3311,7 @@ static int dt_sets_save(int s) {
     dt_set_path(name, s, id, "NEW"); dt_set_path(to, s, id, "CAL");
     ok = f_rename(name, to) == FR_OK;
   }
-  if (ok) dt_sets_names_make();
+  if (ok) { dt_set_no_write(s, no + 1); dt_sets_names_make(); }
   DT_LOG("set save %d: %d %d", s, n, ok);
   return ok ? n : -2;
 }
@@ -3298,6 +3394,53 @@ static void dt_sets_key(int k) {
     U.set_msg = n == -1 ? "no card" : n == -2 && k == 2 ? "damaged" : n ? (k == 1 ? "save failed" : "load failed") : k == 1 ? "no cal in unit" : "empty";
   }
   dt_sets_scan();
+}
+
+//------------------------------------------------------------------------------
+// Cal sets > RENAME: a name typed on the screen, or with the jog (turn to a key, push)
+//------------------------------------------------------------------------------
+static void dt_name_open(void) {
+  int s = U.sel;
+  U.set_arm = 0; U.set_msg = NULL; U.set_msg_bad = 0; U.set_arm_row = (uint8_t)s;
+  U.dirty = true;
+  if (s == DT_SET_OLD) { U.set_msg = "fixed name"; return; }
+  dt_sets_scan();
+  if (!U.set_card) return;                         // every row says so
+  strcpy(U.nm, dt_set_names[s]);
+  U.nm_key = 10; U.nm_shift = 0; U.kp_err = NULL;  // the q
+  dt_go(V_SETNAME, 0);
+}
+
+static void dt_name_save(void) {
+  int s = U.set_arm_row, n = (int)strlen(U.nm);
+  while (n && U.nm[n - 1] == ' ') U.nm[--n] = 0;
+  bool ok = dt_set_rename(s, U.nm);
+  dt_sets_scan();
+  dt_go(V_SETS, (uint8_t)s);
+  U.set_msg_bad = !ok;
+  U.set_msg = ok ? "renamed" : U.set_card ? "not renamed" : "no card";
+}
+
+static void dt_name_press(int key) {
+  U.dirty = true;
+  U.kp_err = NULL;
+  if (key == DT_NM_SAVE) { dt_name_save(); return; }
+  char c = dt_nm_char(key, U.nm_shift);
+  int n = (int)strlen(U.nm);
+  if (!c) return;
+  if (c == DT_NM_SHIFT) { U.nm_shift = (uint8_t)((U.nm_shift + 1) % 3); return; }
+  if (c == DT_NM_DEL) { if (n) U.nm[--n] = 0; if (!n) U.nm_shift = 1; return; }
+  if (c == ' ' && !n) return;
+  if (n < (int)sizeof U.nm - 1) { U.nm[n] = c; U.nm[n + 1] = 0; }
+  if (n >= (int)sizeof U.nm - 1 || dt_text_width(&dt_font_big, U.nm) > DT_SET_NAME_W) { U.nm[n] = 0; U.kp_err = "No room for more"; return; }
+  if (U.nm_shift == 1) U.nm_shift = 0;
+}
+
+static void dt_name_move(int dir) {                // key by key, the space bar is one; after the last comes SAVE
+  int k = U.nm_key + (dir > 0 ? 1 : -1);
+  if (k > DT_NM_SPACE && k < DT_NM_SPACE + 6) k = dir > 0 ? DT_NM_SPACE + 6 : DT_NM_SPACE;
+  U.nm_key = (uint8_t)(k < 0 ? DT_NM_SAVE : k > DT_NM_SAVE ? 0 : k);
+  U.dirty = true;
 }
 #endif // DT_CAL_SETS
 
@@ -3625,6 +3768,7 @@ static void dt_select(void) {
   case V_ABOUT: dt_back(); break;
   case V_SAVED: dt_saved_compare(U.sel); break;
 #ifdef DT_CAL_SETS
+  case V_SETNAME: dt_name_press(U.nm_key); break;  // jog push: the marked key
   case V_SETS:  U.dirty = true; break;               // a tap or the jog picks the row; SAVE and LOAD act on it
 #endif
   case V_TUNE:  U.tune_step = (U.tune_step + 1) % DT_TUNE_STEPS; U.dirty = true; break;   // jog push: next step
@@ -3668,6 +3812,9 @@ static bool dt_jog_sets_value(void) {
 
 static void dt_move(int dir) {
   if (U.view == V_TUNE) { dt_tune_move(dir); return; }
+#ifdef DT_CAL_SETS
+  if (U.view == V_SETNAME) { dt_name_move(dir); return; }
+#endif
   if (U.view == V_COAXT) {                         // jog sets the real length
     if (U.cx_step != 0) return;
     int v = U.cx_len10 + (dir > 0 ? 1 : -1) * dt_cx_steps[U.cx_lstep % 3];
@@ -3791,9 +3938,15 @@ static void dt_key(int k) {
     dt_back();
     break;
 #ifdef DT_CAL_SETS
-  case V_SETS:                                       // BACK, SAVE, LOAD
-    if (k == 0) { dt_back(); break; }
-    dt_sets_key(k);
+  case V_SETNAME:                                    // BACK, CLEAR, SAVE
+    if (k == 0) dt_back();
+    else if (k == 1) { U.nm[0] = 0; U.nm_shift = 1; U.kp_err = NULL; U.dirty = true; }
+    else dt_name_press(DT_NM_SAVE);
+    break;
+  case V_SETS:                                       // BACK, RENAME, SAVE, LOAD
+    if (k == 0) dt_back();
+    else if (k == 1) dt_name_open();
+    else dt_sets_key(k - 1);
     break;
 #endif
   case V_SAVED:
@@ -4042,6 +4195,9 @@ static void dt_touch(int lx, int ly) {
     if (y >= DT_CABLE_COAX_Y && y < DT_CABLE_COAX_Y + DT_CHECK_ROW_H) { dt_coax_open(); return; }
   }
   if (U.view == V_KEYPAD) { char c = dt_kp_key_at(x, y); if (c) dt_kp_press(c); }
+#ifdef DT_CAL_SETS
+  if (U.view == V_SETNAME) { int k = dt_nm_key_at(x, y); if (k >= 0) { U.nm_key = (uint8_t)k; dt_name_press(k); } return; }
+#endif
   if (U.view == V_CHART) {                         // tap the chart: marker there
     dt_build_model();
     int i = dt_chart_hit(&M, x, y);

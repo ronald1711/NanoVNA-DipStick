@@ -2109,6 +2109,44 @@ static void build_keypad(const dt_model_t *m) {
   }
 }
 
+#ifdef DT_LITEVNA
+static const char dt_nm_keys[] = "1234567890qwertyuiopasdfghjkl-^zxcvbnm.</+      ()";
+int dt_nm_key_at(int x, int y) {
+  if (x < 0 || x >= DT_W || y < DT_NM_Y || y >= DT_NM_Y + 5 * DT_NM_ROW_H) return -1;
+  int k = (y - DT_NM_Y) / DT_NM_ROW_H * 10 + x * 10 / DT_W;
+  return k > DT_NM_SPACE && dt_nm_keys[k] == ' ' ? DT_NM_SPACE : k;
+}
+char dt_nm_char(int key, int shift) {
+  char c = key >= 0 && key < 50 ? dt_nm_keys[key] : 0;
+  return shift && c >= 'a' && c <= 'z' ? (char)(c - 32) : c;
+}
+static void build_name(const dt_model_t *m) {
+  int y = DT_STATUS_H + 8, h = DT_NM_Y - y - 10;
+  highlight(y, h, T->accent);
+  const char *t = m->kp_text ? m->kp_text : "";
+  dt_text(18, y + 14, &dt_font_big, T->strong, DT_LEFT, t);
+  dt_rect(18 + dt_text_width(&dt_font_big, t) + 2, y + 14, 2, dt_font_big.height, T->accent);        // where the next one goes
+  dt_text(18, y + h - 26, &dt_font_body, m->kp_err ? T->warn : T->muted, DT_LEFT,
+          m->kp_err ? m->kp_err : m->nm_key == DT_NM_SAVE ? "Push the jog to save" : "Empty gives the standard name back");
+  for (int k = 0; k < 50; k++) {
+    if (k > DT_NM_SPACE && dt_nm_keys[k] == ' ') continue;
+    int kx = k % 10 * DT_W / 10, kw = (k == DT_NM_SPACE ? 6 : 1) * DT_W / 10, ky = DT_NM_Y + k / 10 * DT_NM_ROW_H;
+    char c = dt_nm_char(k, m->nm_shift);
+    bool on = k == m->nm_key;
+    dt_rect(kx + 1, ky + 2, kw - 2, DT_NM_ROW_H - 4, on ? T->accent : T->panel);
+    dt_color_t col = on ? T->on_accent : c == DT_NM_SHIFT && m->nm_shift ? T->good : T->text;
+    int cx = kx + kw / 2, cy = ky + DT_NM_ROW_H / 2;
+    if (c == DT_NM_SHIFT) { tri_up(cx, cy, 10, col); if (m->nm_shift == 2) dt_rect(cx - 9, cy + 10, 18, 3, col); }
+    else if (c == DT_NM_DEL) {
+      int16_t p[6] = {cx - 11, cy, cx + 1, cy - 9, cx + 1, cy + 9};
+      dt_poly(p, 3, col);
+      dt_rect(cx + 1, cy - 4, 10, 8, col);
+    } else if (k == DT_NM_SPACE) dt_text(cx, cy - dt_font_small.height / 2, &dt_font_small, col, DT_CENTER, "SPACE");
+    else { char s[2] = {c, 0}; dt_text(cx, cy - dt_font_big.height / 2, &dt_font_big, col, DT_CENTER, dt_strdup(s)); }
+  }
+}
+#endif
+
 // Coax Test: the real length (optional), then the far end open, then shorted;
 // the results card shows Z0 big, with VF and delay under it
 static void build_coaxt(const dt_model_t *m) {
@@ -2196,6 +2234,9 @@ void dt_screen_build(const dt_model_t *m) {
     case DT_SCR_ABOUT:    build_about(m); break;
     case DT_SCR_TUNE:     status_bar(m); build_tune(m); soft_keys(m); break;
     case DT_SCR_KEYPAD:   status_bar(m); build_keypad(m); soft_keys(m); break;
+#ifdef DT_LITEVNA
+    case DT_SCR_NAME:     status_bar(m); build_name(m); soft_keys(m); break;
+#endif
     case DT_SCR_CHART:    status_bar(m); build_chart(m); break;
     case DT_SCR_CABLE:    status_bar(m); build_cable(m); break;
     case DT_SCR_HELP:     status_bar(m); build_help(m); break;

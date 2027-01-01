@@ -49,6 +49,9 @@ enum {
   DT_SCR_ABOUT,        // version and credits
   DT_SCR_TUNE,         // one frequency, live
   DT_SCR_KEYPAD,       // type a frequency
+#ifdef DT_LITEVNA
+  DT_SCR_NAME,         // type a name (LiteVNA 64: Cal sets)
+#endif
   DT_SCR_CHART,        // SWR, Smith or R / X chart with a marker
   DT_SCR_CABLE,        // cable length, loss and far end
   DT_SCR_HELP,         // help text for a screen (note), paragraphs split by '\n'
@@ -169,6 +172,9 @@ typedef struct {
   // keypad
   const char *kp_text;         // digits typed so far
   const char *kp_err;          // why the last entry was refused, or NULL
+#ifdef DT_LITEVNA
+  uint8_t nm_key, nm_shift;    // name keyboard: the jog's key (DT_NM_SAVE: SAVE), and shift: 0 off, 1 the next letter, 2 on
+#endif
   // list screens (menu, bands, setup, settings)
   dt_item_t items[DT_LIST_MAX];
   uint8_t n_items, sel, numbered;
@@ -279,6 +285,17 @@ int dt_chart_hit(const dt_model_t *m, int x, int y);
 #define DT_KP_ROW_H   (DT_SMALL ? 46 : 76)
 // Key under a touch: '0'-'9', '.', '<' (backspace) or 0 for none
 char dt_kp_key_at(int x, int y);
+#ifdef DT_LITEVNA
+// The name keyboard: 5 rows of 10 keys; the space bar is six of them. Keys are numbered by row and column
+#define DT_NM_Y       128
+#define DT_NM_ROW_H   62
+#define DT_NM_SPACE   42
+#define DT_NM_SAVE    50
+#define DT_NM_SHIFT   '^'
+#define DT_NM_DEL     '<'
+int  dt_nm_key_at(int x, int y);              // -1: none
+char dt_nm_char(int key, int shift);          // what it types, DT_NM_SHIFT or DT_NM_DEL
+#endif
 // Custom velocity-factor keypad (same grid): 0..11, or -1
 int dt_vf_key_at(int x, int y);
 #define DT_KEY_DOWN   "\x01"

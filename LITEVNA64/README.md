@@ -86,8 +86,9 @@ This port drives exactly the same pins, so the same limit applies.
 - **Calibration sets on the SD card:** Settings > Cal sets on SD keeps up to eight sets, for example one for the
   port itself and one for each cable. SAVE puts all calibrations of the unit in the picked set, LOAD replaces all
   calibrations of the unit with it, so two sets never mix. The set the unit has now reads "in use". The sets are
-  `DIPSTICK/SET1/SLOTn.CAL` to `SET8`; their names are in `DIPSTICK/SETS.TXT` (`1=My cable`, at most 16 plain
-  characters), made by the first SAVE. An earlier backup (`DIPSTICK/SLOTn.CAL`) is listed as Old backup: it can be
+  `DIPSTICK/SET1/SLOTn.CAL` to `SET8`. RENAME types a name on the screen; the names are in `DIPSTICK/SETS.TXT`
+  (`1=My cable`, at most 16 plain characters), which can be edited on a computer too. Every SAVE gets the next
+  number (`saved #7`), so a later one can be told from an earlier one: the unit's files have no date. An earlier backup (`DIPSTICK/SLOTn.CAL`) is listed as Old backup: it can be
   loaded and is never written. The card is FAT32 or exFAT. Put the card in before switching on, or
   wait a moment after pushing it in. One card tried here (a Lexar microSDHC E-Series 32 GB) held the touch controller's data line high once it was
   started, so every tap read as the corner: the result line then says "card blocks touch"; use the jog, or take
