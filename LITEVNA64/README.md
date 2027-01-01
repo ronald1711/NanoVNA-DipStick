@@ -210,6 +210,21 @@ Three of them, from a LiteVNA 64 (HW 64-0.3.1) with the 50 ohm LOAD on PORT 1, m
 |---|---|---|
 | <img src="doc/antenna-check.png" width="240" alt="Antenna Check: SWR 1.00 on 20 m"> | <img src="doc/smith-chart.png" width="240" alt="Smith chart: the marker in the middle"> | <img src="doc/multi-band-scan.png" width="240" alt="Multi-band scan: SWR 1.00 from 160 m to 10 m"> |
 
+## Build sd9: five repairs from the main project
+
+The version is on the About screen (`V2.1-test4-sd9`). Nothing else changed since sd8, and saved calibrations stay valid.
+
+| Repair | By |
+|---|---|
+| Calibration: a LOAD fitted at the OPEN or the SHORT step, and OPEN and LOAD swapped, give a warning ([#161](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/161)) | romeo-echo-mike, [85a466e](https://github.com/HamRadioDude/NanoVNA-DipStick/commit/85a466e) |
+| Antenna Check: CHECK MATCH instead of a green ON TARGET while the SWR at the target is over 2:1 ([#457](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/457)) | Dude Tested, [763bccd](https://github.com/HamRadioDude/NanoVNA-DipStick/commit/763bccd) |
+| Antenna Check: one steady answer on a flat curve, and a single stray point is not taken for the dip ([#488](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/488)) | Dude Tested, [a94b832](https://github.com/HamRadioDude/NanoVNA-DipStick/commit/a94b832) |
+| Band edges across very large frequency steps, and the Filter Check edge kept inside its sweep step ([#452](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/452)) | Lukemaster94, [08101f5](https://github.com/HamRadioDude/NanoVNA-DipStick/commit/08101f5) |
+| Cable Check precision at higher frequencies, and the 75 ohm conversion ([#165](https://github.com/HamRadioDude/NanoVNA-DipStick/issues/165)) | romeo-echo-mike, [409f684](https://github.com/HamRadioDude/NanoVNA-DipStick/commit/409f684) (the analyzer part) |
+
+Checked on one unit (HW 64-0.3.1): a LOAD at the SHORT step gives the warning, and the SWR of a 50 ohm load still reads 1.0 after
+the update. The other repairs were compared with sd8 in the simulator only.
+
 ## Web app (in Dutch)
 
 [`webapp/`](webapp/README.md) is a small page that shows the SWR live over USB and designs and measures filters, with antenna profiles, a before/after

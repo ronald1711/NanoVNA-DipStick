@@ -9,6 +9,7 @@
 > | SD card backup (#360), screenshots (#363), calibration sets (#420) | Lukemaster94, extended here: eight sets that can be named, safer saving |
 > | USB link for NanoVNA-Saver (#458) | haplm |
 > | S1P and CSV files on the SD card, date and time | this fork |
+> | Five repairs from the main project (build sd9): wrong calibration parts, Antenna Check advice, Filter Check edge, Cable Check, 75 ohm | romeo-echo-mike, Dude Tested, Lukemaster94 ([details](LITEVNA64/README.md#build-sd9-five-repairs-from-the-main-project)) |
 > | [Web app for live SWR and filters](LITEVNA64/webapp/README.md) (in Dutch) | this fork |
 >
 > | On the unit | Web app, antenna | Web app, filters |
