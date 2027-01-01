@@ -206,7 +206,7 @@ SHOT0001.S1P (Touchstone, for NanoVNA-Saver and the like) and SHOT0001.CSV (`exp
 
 ## Web app (in Dutch)
 
-[`webapp/`](webapp/README.md) is a small page that shows the SWR live over USB, with antenna profiles, a before/after
+[`webapp/`](webapp/README.md) is a small page that shows the SWR live over USB and designs and measures filters, with antenna profiles, a before/after
 comparison and S1P and CSV files. It also sets the unit's clock. It needs Chrome or Edge on a computer and the V2
 protocol in this build. It uses the calibration that is in the unit and sends nothing anywhere.
 

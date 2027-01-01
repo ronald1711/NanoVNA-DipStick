@@ -63,8 +63,8 @@ vergelijking weg; sla metingen die je wilt houden op als S1P.
 
 *Demo met verzonnen waarden.*
 
-**Nog niet geprobeerd met een echt filter.** Het rekenwerk is vergeleken met scikit-rf en het meten met een nagemaakte
-LiteVNA.
+**Nog niet geprobeerd met een gebouwd filter.** Het rekenwerk is vergeleken met scikit-rf. Nul zetten is geprobeerd op
+een echte LiteVNA 64: met de kabels aan elkaar ligt de lijn daarna vlak op 0 dB.
 
 ### Typen
 

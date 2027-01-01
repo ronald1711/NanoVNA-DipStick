@@ -9,7 +9,7 @@
 > | SD card backup (#360), screenshots (#363), calibration sets (#420) | Lukemaster94, extended here: eight sets that can be named, safer saving |
 > | USB link for NanoVNA-Saver (#458) | haplm |
 > | S1P and CSV files on the SD card, date and time | this fork |
-> | [Web app for live SWR](LITEVNA64/webapp/README.md) (in Dutch) | this fork |
+> | [Web app for live SWR and filters](LITEVNA64/webapp/README.md) (in Dutch) | this fork |
 >
 > Run on one unit, HW 64-0.3.1. Going back to the stock firmware has failed on a unit with that hardware version: read the
 > [LiteVNA 64 notes](LITEVNA64/README.md) before you flash anything. The code was written with Claude Code.
