@@ -707,14 +707,29 @@ static void build_check(const dt_model_t *m) {
     else if (pct < 0.3f)               { what = "ON TARGET"; b1[0] = 0; }
     else { what = ratio < 1.0f ? "SHORTEN " : "LENGTHEN "; dir = ratio < 1.0f ? -1 : 1;
            char *p = dt_fmt_fixed(b1, pct, 1); cat(p, "%"); }
+    // The dip is on the target, but the SWR there is still over 2:1 (the tag above says HIGH): the
+    // length is right and the match is not. No tick and no green, and it says what to look at: the
+    // green ON TARGET read as "all good" at SWR 3 (#457)
+    bool high = !dir && m->t_swr > 2.0f;
+    if (high) what = "CHECK MATCH";
     char line[24]; strcpy(line, what); strcat(line, b1);
     int tx = 18;
     if (dir < 0) { tri_down(26, y + ah / 2, 8, T->accent_text); tx = 40; }
     if (dir > 0) { tri_up(26, y + ah / 2, 8, T->accent_text); tx = 40; }
-    if (!dir)    { check_mark(16, y + ah / 2 - 7, 14, 3, T->good); tx = 40; }
-    dt_text(tx, y + (ah - dt_font_big.height) / 2, &dt_font_big, dir ? T->accent_text : T->good, DT_LEFT, dt_strdup(line));
+    if (!dir && !high) { check_mark(16, y + ah / 2 - 7, 14, 3, T->good); tx = 40; }
+#if DT_SMALL         // 2.8": a single 30 px row, so as NO DIP the reason goes beside it in two short lines
+    if (high) {
+      dt_text(18, y + (ah - dt_font_bodyb.height) / 2, &dt_font_bodyb, T->warn, DT_LEFT, what);
+      dt_text(DT_W - 14, y + 1, &dt_font_small, T->muted, DT_RIGHT, "length is right,");
+      dt_text(DT_W - 14, y + 14, &dt_font_small, T->muted, DT_RIGHT, "SWR still high");
+    } else
+#endif
+    dt_text(tx, y + (ah - dt_font_big.height) / 2, &dt_font_big, dir ? T->accent_text : high ? T->warn : T->good, DT_LEFT, dt_strdup(line));
 #if !DT_SMALL        // 2.8": no room beside the hint
-    if (m->flags & (DTM_DIP_BELOW | DTM_DIP_ABOVE)) {
+    if (high) {
+      dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, "length is right,");
+      dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, "SWR still high");
+    } else if (m->flags & (DTM_DIP_BELOW | DTM_DIP_ABOVE)) {
       dt_text(DT_W - 14, y + 7, &dt_font_small, T->muted, DT_RIGHT, "dip is outside");
       dt_text(DT_W - 14, y + 21, &dt_font_small, T->muted, DT_RIGHT, "the sweep");
     } else if (dir) {
